@@ -470,6 +470,22 @@ export const ordersApi = {
   },
 
   /**
+   * POST /orders/notes/add/
+   * Replaces the notes for an existing order.
+   */
+  async updateNotes(id: string | number, notes: string | null): Promise<void> {
+    const numericId = typeof id === 'number' ? id : parseInt(String(id).replace(/\D/g, ''), 10);
+    if (!Number.isSafeInteger(numericId) || numericId <= 0) {
+      throw new Error(`Invalid order ID: ${id}`);
+    }
+
+    const response = await apiClient.post<any>('/orders/notes/add/', { id: numericId, notes });
+    if (response?.success === false) {
+      throw new Error(response.message || 'Failed to update order notes');
+    }
+  },
+
+  /**
    * GET /orders/get/
    * Retrieves single order by ID.
    * Handles query param ?id=... and body fallback if needed.

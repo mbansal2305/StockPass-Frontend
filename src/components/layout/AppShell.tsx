@@ -45,7 +45,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
   const hasPinnedTableLayout = currentPage === 'orders'
     || currentPage === 'transport'
     || currentPage === 'transport-payments'
-    || currentPage === 'bulk-transport-list';
+    || currentPage === 'bulk-transport-list'
+    || currentPage === 'master-data';
 
   const getPageTitle = () => {
     switch (currentPage) {

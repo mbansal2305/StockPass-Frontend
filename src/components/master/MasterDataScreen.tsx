@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Commodity, BusinessClient, Broker, Transporter, ClientType, ClientFlag, MasterEntityType } from '../../types';
 import {
@@ -69,16 +69,35 @@ export const MasterDataScreen: React.FC = () => {
   const [isLoadingApi, setIsLoadingApi] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
+  const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
   const [currentPageNum, setCurrentPageNum] = useState(1);
   const pageSize = 100;
   const [serverPage, setServerPage] = useState({ total: 0, totalPages: 1 });
   const [masterCounts, setMasterCounts] = useState<MasterEntityCounts | null>(null);
   const [visibleTransporterAccounts, setVisibleTransporterAccounts] = useState<Set<string>>(() => new Set());
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionMenuScrollRef = useRef<HTMLDivElement | null>(null);
   const listRequestId = useRef(0);
 
   const localMasterDataRef = useRef({ commodities, clients, brokers, transporters });
   localMasterDataRef.current = { commodities, clients, brokers, transporters };
+
+  useLayoutEffect(() => {
+    if (!openActionMenuId || !actionMenuTriggerRef.current || !actionMenuRef.current || !actionMenuScrollRef.current) return;
+
+    const triggerRect = actionMenuTriggerRef.current.getBoundingClientRect();
+    const scrollRect = actionMenuScrollRef.current.getBoundingClientRect();
+    const menuHeight = actionMenuRef.current.scrollHeight;
+    const spaceAbove = triggerRect.top - scrollRect.top;
+    const spaceBelow = scrollRect.bottom - triggerRect.bottom;
+    const opensUp = spaceBelow < menuHeight && spaceAbove > spaceBelow;
+
+    setActionMenuOpensUp(opensUp);
+    setActionMenuMaxHeight(Math.max(0, (opensUp ? spaceAbove : spaceBelow) - 8));
+  }, [openActionMenuId]);
 
   // Server-fetched datasets for live search/list query
   const [serverData, setServerData] = useState<{
@@ -644,8 +663,21 @@ export const MasterDataScreen: React.FC = () => {
     }
   };
 
+  const toggleActionMenu = (id: string, event: React.MouseEvent<HTMLButtonElement>) => {
+    event.stopPropagation();
+    if (openActionMenuId === id) {
+      setOpenActionMenuId(null);
+      return;
+    }
+
+    actionMenuTriggerRef.current = event.currentTarget;
+    setActionMenuOpensUp(false);
+    setActionMenuMaxHeight(undefined);
+    setOpenActionMenuId(id);
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="flex flex-1 min-h-0 flex-col gap-5">
       {/* Header & Master Data Segmented Navigation */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -823,10 +855,10 @@ export const MasterDataScreen: React.FC = () => {
 
       {/* TAB 1: COMMODITIES TABLE */}
       {masterDataTab === 'commodities' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-1 min-h-0 flex-col">
+          <div ref={actionMenuScrollRef} className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="px-4 py-3">Commodity Name</th>
                   <th className="px-4 py-3">Type</th>
@@ -867,10 +899,7 @@ export const MasterDataScreen: React.FC = () => {
                           <div className="relative inline-block text-left">
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenActionMenuId(openActionMenuId === `com-${item.id}` ? null : `com-${item.id}`);
-                              }}
+                              onClick={(e) => toggleActionMenu(`com-${item.id}`, e)}
                               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-lg border border-slate-200/60 shadow-2xs transition-colors cursor-pointer"
                               title="Commodity Options"
                             >
@@ -883,7 +912,11 @@ export const MasterDataScreen: React.FC = () => {
                                   className="fixed inset-0 z-20 cursor-default"
                                   onClick={() => setOpenActionMenuId(null)}
                                 />
-                                <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left">
+                                <div
+                                  ref={actionMenuRef}
+                                  style={actionMenuMaxHeight === undefined ? undefined : { maxHeight: actionMenuMaxHeight }}
+                                  className={`absolute right-0 ${actionMenuOpensUp ? 'bottom-full mb-1' : 'top-full mt-1'} w-44 overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left`}
+                                >
                                   {!isLabour && (
                                     <button
                                       type="button"
@@ -930,10 +963,10 @@ export const MasterDataScreen: React.FC = () => {
 
       {/* TAB 2: CLIENTS TABLE */}
       {masterDataTab === 'clients' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-1 min-h-0 flex-col">
+          <div ref={actionMenuScrollRef} className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="px-4 py-3">Client / Godown</th>
                   <th className="px-4 py-3">Type</th>
@@ -1028,10 +1061,7 @@ export const MasterDataScreen: React.FC = () => {
                           <div className="relative inline-block text-left">
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenActionMenuId(openActionMenuId === `cli-${client.id}` ? null : `cli-${client.id}`);
-                              }}
+                              onClick={(e) => toggleActionMenu(`cli-${client.id}`, e)}
                               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-lg border border-slate-200/60 shadow-2xs transition-colors cursor-pointer"
                               title="Client Options"
                             >
@@ -1044,7 +1074,11 @@ export const MasterDataScreen: React.FC = () => {
                                   className="fixed inset-0 z-20 cursor-default"
                                   onClick={() => setOpenActionMenuId(null)}
                                 />
-                                <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left">
+                                <div
+                                  ref={actionMenuRef}
+                                  style={actionMenuMaxHeight === undefined ? undefined : { maxHeight: actionMenuMaxHeight }}
+                                  className={`absolute right-0 ${actionMenuOpensUp ? 'bottom-full mb-1' : 'top-full mt-1'} w-48 overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left`}
+                                >
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1104,10 +1138,10 @@ export const MasterDataScreen: React.FC = () => {
 
       {/* TAB 3: BROKERS TABLE (Strictly: name, phone_number, city, notes) */}
       {masterDataTab === 'brokers' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-1 min-h-0 flex-col">
+          <div ref={actionMenuScrollRef} className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="px-4 py-3">Broker Name</th>
                   <th className="px-4 py-3">Phone Number</th>
@@ -1145,10 +1179,7 @@ export const MasterDataScreen: React.FC = () => {
                           <div className="relative inline-block text-left">
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenActionMenuId(openActionMenuId === `brk-${broker.id}` ? null : `brk-${broker.id}`);
-                              }}
+                              onClick={(e) => toggleActionMenu(`brk-${broker.id}`, e)}
                               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-lg border border-slate-200/60 shadow-2xs transition-colors cursor-pointer"
                               title="Broker Options"
                             >
@@ -1161,7 +1192,11 @@ export const MasterDataScreen: React.FC = () => {
                                   className="fixed inset-0 z-20 cursor-default"
                                   onClick={() => setOpenActionMenuId(null)}
                                 />
-                                <div className="absolute right-0 top-full mt-1 w-44 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left">
+                                <div
+                                  ref={actionMenuRef}
+                                  style={actionMenuMaxHeight === undefined ? undefined : { maxHeight: actionMenuMaxHeight }}
+                                  className={`absolute right-0 ${actionMenuOpensUp ? 'bottom-full mb-1' : 'top-full mt-1'} w-44 overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left`}
+                                >
                                   {!isLabour && (
                                     <button
                                       type="button"
@@ -1209,10 +1244,10 @@ export const MasterDataScreen: React.FC = () => {
 
       {/* TAB 4: TRANSPORTERS TABLE */}
       {masterDataTab === 'transporters' && (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden flex flex-1 min-h-0 flex-col">
+          <div ref={actionMenuScrollRef} className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
+              <thead className="sticky top-0 z-10 bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
                 <tr>
                   <th className="px-4 py-3">Transporter Name</th>
                   <th className="px-4 py-3">Bank Details</th>
@@ -1323,10 +1358,7 @@ export const MasterDataScreen: React.FC = () => {
                           <div className="relative inline-block text-left">
                             <button
                               type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setOpenActionMenuId(openActionMenuId === `trp-${trp.id}` ? null : `trp-${trp.id}`);
-                              }}
+                              onClick={(e) => toggleActionMenu(`trp-${trp.id}`, e)}
                               className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-lg border border-slate-200/60 shadow-2xs transition-colors cursor-pointer"
                               title="Transporter Options"
                             >
@@ -1339,7 +1371,11 @@ export const MasterDataScreen: React.FC = () => {
                                   className="fixed inset-0 z-20 cursor-default"
                                   onClick={() => setOpenActionMenuId(null)}
                                 />
-                                <div className="absolute right-0 top-full mt-1 w-48 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left">
+                                <div
+                                  ref={actionMenuRef}
+                                  style={actionMenuMaxHeight === undefined ? undefined : { maxHeight: actionMenuMaxHeight }}
+                                  className={`absolute right-0 ${actionMenuOpensUp ? 'bottom-full mb-1' : 'top-full mt-1'} w-48 overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left`}
+                                >
                                   {!isLabour && (
                                     <button
                                       type="button"
@@ -1386,7 +1422,7 @@ export const MasterDataScreen: React.FC = () => {
       )}
 
       {(serverPage.total > 0 || serverPage.totalPages > 1) && (
-        <div className="px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-600">
+        <div className="shrink-0 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-600">
           <span>
             Showing {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} records
           </span>

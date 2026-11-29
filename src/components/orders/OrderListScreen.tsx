@@ -23,7 +23,8 @@ import {
   Clock,
   Building2,
   SlidersHorizontal,
-  ChevronDown
+  ChevronDown,
+  Check
 } from 'lucide-react';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
@@ -86,6 +87,7 @@ export const OrderListScreen: React.FC = () => {
     pageParams,
     orderDelete,
     orderGet,
+    orderUpdateNotes,
     orderSetStatus,
     orderListPaginated
   } = useApp();
@@ -135,11 +137,15 @@ export const OrderListScreen: React.FC = () => {
   // Modals & Action Menu
   const [deleteOrderTarget, setDeleteOrderTarget] = useState<Order | null>(null);
   const [showTypeSelectModal, setShowTypeSelectModal] = useState<boolean>(false);
+  const [editingNotesOrderId, setEditingNotesOrderId] = useState<string | null>(null);
+  const [notesDraft, setNotesDraft] = useState('');
+  const [savingNotesOrderId, setSavingNotesOrderId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
   const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
   const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionMenuScrollRef = useRef<HTMLDivElement | null>(null);
   const purchaseOptionRef = useRef<HTMLButtonElement>(null);
   const salesOptionRef = useRef<HTMLButtonElement>(null);
   const focusPartyFilterAfterExpand = useRef(false);
@@ -250,12 +256,13 @@ export const OrderListScreen: React.FC = () => {
   const paginatedOrders = filteredOrders;
 
   useLayoutEffect(() => {
-    if (!openActionMenuId || !actionMenuTriggerRef.current || !actionMenuRef.current) return;
+    if (!openActionMenuId || !actionMenuTriggerRef.current || !actionMenuRef.current || !actionMenuScrollRef.current) return;
 
     const triggerRect = actionMenuTriggerRef.current.getBoundingClientRect();
+    const scrollRect = actionMenuScrollRef.current.getBoundingClientRect();
     const menuHeight = actionMenuRef.current.scrollHeight;
-    const spaceAbove = triggerRect.top;
-    const spaceBelow = window.innerHeight - triggerRect.bottom;
+    const spaceAbove = triggerRect.top - scrollRect.top;
+    const spaceBelow = scrollRect.bottom - triggerRect.bottom;
     const opensUp = spaceBelow < menuHeight && spaceAbove > spaceBelow;
     const availableSpace = opensUp ? spaceAbove : spaceBelow;
 
@@ -335,6 +342,26 @@ export const OrderListScreen: React.FC = () => {
       navigate('order-form', { orderId: order.id });
     } catch (err: any) {
       showToast(err.message || 'Failed to load order details', 'error');
+    }
+  };
+
+  const handleNotesSave = async (order: Order) => {
+    const notes = notesDraft.trim() || null;
+    setSavingNotesOrderId(order.id);
+    try {
+      await orderUpdateNotes(order.id, notes);
+      setServerPage(previous => ({
+        ...previous,
+        results: previous.results.map(item =>
+          item.id === order.id ? { ...item, notes: notes || undefined } : item
+        )
+      }));
+      setEditingNotesOrderId(null);
+      showToast('Order notes updated', 'success');
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update order notes', 'error');
+    } finally {
+      setSavingNotesOrderId(null);
     }
   };
 
@@ -647,7 +674,7 @@ export const OrderListScreen: React.FC = () => {
 
       {/* Orders Table */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white rounded-xl border border-slate-200 shadow-2xs overflow-visible">
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+        <div ref={actionMenuScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
@@ -885,11 +912,67 @@ export const OrderListScreen: React.FC = () => {
                       </td>
 
                       {/* Notes */}
-                      <td
-                        className="px-4 py-3 max-w-[240px] truncate text-slate-600"
-                        title={order.notes || undefined}
-                      >
-                        {order.notes || '-'}
+                      <td className="px-4 py-3 max-w-[240px] text-slate-600" onClick={event => event.stopPropagation()}>
+                        {editingNotesOrderId === order.id ? (
+                          <div className="flex min-w-[240px] items-center gap-1">
+                            <input
+                              autoFocus
+                              aria-label={`Notes for order ${order.orderNumber}`}
+                              value={notesDraft}
+                              onChange={event => setNotesDraft(event.target.value)}
+                              onKeyDown={event => {
+                                if (event.key === 'Enter') {
+                                  event.preventDefault();
+                                  void handleNotesSave(order);
+                                } else if (event.key === 'Escape') {
+                                  setEditingNotesOrderId(null);
+                                }
+                              }}
+                              disabled={savingNotesOrderId === order.id}
+                              className="min-w-[180px] flex-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => void handleNotesSave(order)}
+                              disabled={savingNotesOrderId === order.id}
+                              className="shrink-0 rounded p-1 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50"
+                              title="Save notes"
+                              aria-label="Save notes"
+                            >
+                              {savingNotesOrderId === order.id
+                                ? <Loader2 className="h-4 w-4 animate-spin" />
+                                : <Check className="h-4 w-4" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingNotesOrderId(null)}
+                              disabled={savingNotesOrderId === order.id}
+                              className="shrink-0 rounded p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+                              title="Cancel editing notes"
+                              aria-label="Cancel editing notes"
+                            >
+                              <X className="h-4 w-4" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex min-w-[240px] items-center gap-1">
+                            <span className="min-w-0 flex-1 line-clamp-2 whitespace-normal break-words" title={order.notes || undefined}>
+                              {order.notes || '-'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setNotesDraft(order.notes || '');
+                                setEditingNotesOrderId(order.id);
+                              }}
+                              className="shrink-0 rounded p-1 text-slate-400 hover:bg-white/80 hover:text-slate-700"
+                              title="Edit notes"
+                              aria-label={`Edit notes for order ${order.orderNumber}`}
+                            >
+                              <Edit2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
                       </td>
 
                       {/* Actions: Vertical Three Dots with Dropdown */}

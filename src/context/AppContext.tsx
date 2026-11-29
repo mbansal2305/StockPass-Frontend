@@ -118,6 +118,7 @@ interface AppContextType {
   // Orders API Operations (/orders/add/, /orders/upd/, /orders/status/upd/, /orders/del/, /orders/get/, /orders/lst/, /orders/sel/)
   orderAdd: (orderData: Partial<Order>) => Promise<Order>;
   orderUpdate: (id: string | number, orderData: Partial<Order>) => Promise<Order>;
+  orderUpdateNotes: (id: string | number, notes: string | null) => Promise<void>;
   orderSetStatus: (id: string | number, status: OrderStatus) => Promise<void>;
   orderDelete: (id: string | number) => Promise<void>;
   orderGet: (id: string | number) => Promise<Order>;
@@ -574,6 +575,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
+  const orderUpdateNotes = async (id: string | number, notes: string | null): Promise<void> => {
+    await ordersApi.updateNotes(id, notes);
+    setOrders(previousOrders => {
+      const updatedOrders = previousOrders.map(order =>
+        order.id === String(id) ? { ...order, notes: notes || undefined } : order
+      );
+      storage.setOrders(updatedOrders);
+      return updatedOrders;
+    });
+  };
+
   const orderSetStatus = async (id: string | number, status: OrderStatus): Promise<void> => {
     if (status === 'DRAFT') {
       throw new Error('Changing an order to draft is not supported');
@@ -699,6 +711,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         masterList,
         orderAdd,
         orderUpdate,
+        orderUpdateNotes,
         orderSetStatus,
         orderDelete,
         orderGet,

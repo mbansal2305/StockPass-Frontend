@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, ArrowUpDown, Building2, ChevronLeft, ChevronRight, Edit2, Eye, Layers, MoreVertical, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { transportsApi, BulkTransportListItem, BulkTransportListPage } from '../../api';
 import { useApp } from '../../context/AppContext';
@@ -23,6 +23,11 @@ export const BulkTransportListScreen: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<BulkTransportListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
+  const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
+  const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionMenuScrollRef = useRef<HTMLDivElement | null>(null);
   const [sort, setSort] = useState<{ field: SortField; ascending: boolean } | null>(null);
 
   useEffect(() => {
@@ -53,6 +58,20 @@ export const BulkTransportListScreen: React.FC = () => {
       });
     return () => { cancelled = true; };
   }, [pageNumber, reloadKey]);
+
+  useLayoutEffect(() => {
+    if (!openActionMenuId || !actionMenuTriggerRef.current || !actionMenuRef.current || !actionMenuScrollRef.current) return;
+
+    const triggerRect = actionMenuTriggerRef.current.getBoundingClientRect();
+    const scrollRect = actionMenuScrollRef.current.getBoundingClientRect();
+    const menuHeight = actionMenuRef.current.scrollHeight;
+    const spaceAbove = triggerRect.top - scrollRect.top;
+    const spaceBelow = scrollRect.bottom - triggerRect.bottom;
+    const opensUp = spaceBelow < menuHeight && spaceAbove > spaceBelow;
+
+    setActionMenuOpensUp(opensUp);
+    setActionMenuMaxHeight(Math.max(0, (opensUp ? spaceAbove : spaceBelow) - 8));
+  }, [openActionMenuId]);
 
   const results = useMemo(() => {
     const items = pageData?.results || [];
@@ -108,7 +127,7 @@ export const BulkTransportListScreen: React.FC = () => {
         {error ? (
           <div role="alert" className="m-4 min-h-0 flex-1 overflow-auto rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">{error}</div>
         ) : (
-          <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+          <div ref={actionMenuScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -251,7 +270,14 @@ export const BulkTransportListScreen: React.FC = () => {
                             type="button"
                             onClick={(event) => {
                               event.stopPropagation();
-                              setOpenActionMenuId(openActionMenuId === item.id ? null : item.id);
+                              if (openActionMenuId === item.id) {
+                                setOpenActionMenuId(null);
+                              } else {
+                                actionMenuTriggerRef.current = event.currentTarget;
+                                setActionMenuOpensUp(false);
+                                setActionMenuMaxHeight(undefined);
+                                setOpenActionMenuId(item.id);
+                              }
                             }}
                             className="cursor-pointer rounded-lg border border-slate-200/60 p-1.5 text-slate-600 shadow-2xs transition-colors hover:bg-white/80 hover:text-slate-900"
                             title="Bulk Transport Options"
@@ -268,7 +294,11 @@ export const BulkTransportListScreen: React.FC = () => {
                                   setOpenActionMenuId(null);
                                 }}
                               />
-                              <div className="absolute right-0 top-full z-30 mt-1 w-52 animate-in rounded-xl border border-slate-200 bg-white py-1.5 text-left shadow-xl fade-in zoom-in-95 duration-100">
+                              <div
+                                ref={actionMenuRef}
+                                style={actionMenuMaxHeight === undefined ? undefined : { maxHeight: actionMenuMaxHeight }}
+                                className={`absolute right-0 ${actionMenuOpensUp ? 'bottom-full mb-1' : 'top-full mt-1'} z-30 w-52 overflow-y-auto animate-in rounded-xl border border-slate-200 bg-white py-1.5 text-left shadow-xl fade-in zoom-in-95 duration-100`}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => {

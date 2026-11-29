@@ -142,6 +142,11 @@ export const TransportListScreen: React.FC = () => {
     status: TransportStatus;
   } | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
+  const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
+  const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const actionMenuRef = useRef<HTMLDivElement | null>(null);
+  const actionMenuScrollRef = useRef<HTMLDivElement | null>(null);
   const focusSearchAfterExpand = useRef(false);
   const isPaidTab = activeTab === 'PAID';
 
@@ -172,6 +177,20 @@ export const TransportListScreen: React.FC = () => {
     focusSearchAfterExpand.current = false;
     document.getElementById('transport-search')?.focus();
   }, [filtersCollapsed]);
+
+  useLayoutEffect(() => {
+    if (!openActionMenuId || !actionMenuTriggerRef.current || !actionMenuRef.current || !actionMenuScrollRef.current) return;
+
+    const triggerRect = actionMenuTriggerRef.current.getBoundingClientRect();
+    const scrollRect = actionMenuScrollRef.current.getBoundingClientRect();
+    const menuHeight = actionMenuRef.current.scrollHeight;
+    const spaceAbove = triggerRect.top - scrollRect.top;
+    const spaceBelow = scrollRect.bottom - triggerRect.bottom;
+    const opensUp = spaceBelow < menuHeight && spaceAbove > spaceBelow;
+
+    setActionMenuOpensUp(opensUp);
+    setActionMenuMaxHeight(Math.max(0, (opensUp ? spaceAbove : spaceBelow) - 8));
+  }, [openActionMenuId]);
 
   // Lookups
   useEffect(() => {
@@ -657,7 +676,7 @@ export const TransportListScreen: React.FC = () => {
 
       {/* Transport Table */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white rounded-xl border border-slate-200 shadow-2xs overflow-visible">
-        <div className="min-h-0 min-w-0 flex-1 overflow-auto">
+        <div ref={actionMenuScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
@@ -884,7 +903,14 @@ export const TransportListScreen: React.FC = () => {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setOpenActionMenuId(openActionMenuId === t.id ? null : t.id);
+                              if (openActionMenuId === t.id) {
+                                setOpenActionMenuId(null);
+                              } else {
+                                actionMenuTriggerRef.current = e.currentTarget;
+                                setActionMenuOpensUp(false);
+                                setActionMenuMaxHeight(undefined);
+                                setOpenActionMenuId(t.id);
+                              }
                             }}
                             className="p-1.5 text-slate-600 hover:text-slate-900 hover:bg-white/80 rounded-lg border border-slate-200/60 shadow-2xs transition-colors cursor-pointer"
                             title="Transport Options"
@@ -902,7 +928,11 @@ export const TransportListScreen: React.FC = () => {
                                   setOpenActionMenuId(null);
                                 }}
                               />
-                              <div className="absolute right-0 top-full mt-1 w-52 bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left">
+                              <div
+                                ref={actionMenuRef}
+                                style={actionMenuMaxHeight === undefined ? undefined : { maxHeight: actionMenuMaxHeight }}
+                                className={`absolute right-0 ${actionMenuOpensUp ? 'bottom-full mb-1' : 'top-full mt-1'} w-52 overflow-y-auto bg-white rounded-xl shadow-xl border border-slate-200 py-1.5 z-30 animate-in fade-in zoom-in-95 duration-100 text-left`}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => {
