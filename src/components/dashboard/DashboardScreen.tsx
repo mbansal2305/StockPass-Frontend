@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Building2, CheckCircle2, ClipboardList, Clock, Layers, Loader2, Plus, RefreshCw, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, CheckCircle2, ClipboardList, Clock, Layers, Loader2, Plus, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
 import { dashboardApi, DashboardData, DashboardTimeRange } from '../../api/dashboard';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
@@ -94,7 +94,17 @@ export const DashboardScreen: React.FC = () => {
             className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            New Order
+            New
+            <ShoppingCart className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('transport-form', { returnTo: 'transport' })}
+            className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            New
+            <Truck className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>
@@ -182,7 +192,9 @@ export const DashboardScreen: React.FC = () => {
                     <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto mb-1" />
                     No orders are approaching expiry.
                   </div>
-                ) : dashboard.expiring_orders.map(order => (
+                ) : dashboard.expiring_orders.map(order => {
+                  const remaining = Number(order.quantity) - Number(order.quantity_fulfilled);
+                  return (
                   <div key={order.id} onClick={() => navigate('order-detail', { orderId: String(order.id) })} className="p-3.5 hover:bg-slate-50 transition-colors cursor-pointer text-xs">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -219,8 +231,8 @@ export const DashboardScreen: React.FC = () => {
                         <div className="text-[10px] text-slate-400 mt-1">Expires {formatDate(order.expiry_date)}</div>
                       </div>
                       <div className="text-right shrink-0">
-                        <div className="font-bold text-amber-700 tabular-nums">
-                          {formatQuantityWithUnit(Math.max(0, Number(order.quantity) - Number(order.quantity_fulfilled)), order.quantity_unit)}
+                        <div className={`font-bold tabular-nums ${remaining <= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                          {formatQuantityWithUnit(remaining, order.quantity_unit)}
                         </div>
                         <div className="text-[10px] mt-0.5">
                           {order.days_until_expiry < 0 ? (
@@ -234,7 +246,8 @@ export const DashboardScreen: React.FC = () => {
                       </div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 

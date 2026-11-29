@@ -76,6 +76,7 @@ export const MasterDataScreen: React.FC = () => {
   const [serverPage, setServerPage] = useState({ total: 0, totalPages: 1 });
   const [masterCounts, setMasterCounts] = useState<MasterEntityCounts | null>(null);
   const [visibleTransporterAccounts, setVisibleTransporterAccounts] = useState<Set<string>>(() => new Set());
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const actionMenuRef = useRef<HTMLDivElement | null>(null);
@@ -212,6 +213,20 @@ export const MasterDataScreen: React.FC = () => {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, [isLabour, mobileMenuOpen, openActionMenuId, selectedClientForDetails, deleteConfirmation,
     commodityModalOpen, clientModalOpen, brokerModalOpen, transporterModalOpen, isSubmitting]);
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (shouldIgnoreShortcut(event) || event.key !== '/' || mobileMenuOpen || openActionMenuId
+        || selectedClientForDetails || deleteConfirmation || commodityModalOpen || clientModalOpen
+        || brokerModalOpen || transporterModalOpen) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    };
+
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [mobileMenuOpen, openActionMenuId, selectedClientForDetails, deleteConfirmation,
+    commodityModalOpen, clientModalOpen, brokerModalOpen, transporterModalOpen]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedSearchTerm(searchTerm.trim()), 300);
@@ -383,6 +398,22 @@ export const MasterDataScreen: React.FC = () => {
     setDebouncedSearchTerm('');
     setCurrentPageNum(1);
   };
+
+  useEffect(() => {
+    const handleShortcut = (event: KeyboardEvent) => {
+      if (shouldIgnoreShortcut(event) || !['1', '2', '3', '4'].includes(event.key)
+        || mobileMenuOpen || openActionMenuId || selectedClientForDetails || deleteConfirmation
+        || commodityModalOpen || clientModalOpen || brokerModalOpen || transporterModalOpen) return;
+      event.preventDefault();
+      const tabs: typeof masterDataTab[] = ['commodities', 'clients', 'brokers', 'transporters'];
+      switchTab(tabs[Number(event.key) - 1]);
+    };
+
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [masterDataTab, searchTerm, currentPageNum, mobileMenuOpen, openActionMenuId,
+    selectedClientForDetails, deleteConfirmation, commodityModalOpen, clientModalOpen,
+    brokerModalOpen, transporterModalOpen]);
 
   const copyTransporterDetail = async (value: string, label: string) => {
     try {
@@ -754,6 +785,7 @@ export const MasterDataScreen: React.FC = () => {
             <div className="relative flex-1 min-w-[220px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchTerm}
                 onChange={(e) => updateSearch(e.target.value)}

@@ -755,7 +755,7 @@ export const OrderListScreen: React.FC = () => {
                   const fromClient = order.fromClientName || clientMap.get(order.fromClientId) || '-';
                   const toClient = order.toClientName || clientMap.get(order.toClientId) || '-';
                   const billingFirm = order.type === 'SALES ORDER' ? fromClient : toClient;
-                  const remaining = Math.max(0, order.quantity - order.quantityFulfilled);
+                  const remaining = order.quantity - order.quantityFulfilled;
                   const daysMeta = getDaysRemaining(order.expiryDate);
                   const hasStarted = getDaysRemaining(order.startDate).days <= 0;
                   const isCompleted = order.status === 'COMPLETED';
@@ -869,7 +869,7 @@ export const OrderListScreen: React.FC = () => {
                       <td className="px-4 py-3 text-left tabular-nums">
                         <span
                           className={`font-bold ${
-                            remaining === 0
+                            remaining <= 0
                               ? 'text-emerald-600'
                               : remaining > 50
                               ? 'text-amber-700'

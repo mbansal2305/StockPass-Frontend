@@ -55,6 +55,7 @@ export const BulkTransportWorkflow: React.FC = () => {
   const [billNumber, setBillNumber] = useState('');
   const [totalReceivedWeight, setTotalReceivedWeight] = useState(0);
   const [totalOrderEntry, setTotalOrderEntry] = useState(0);
+  const [orderEntryMode, setOrderEntryMode] = useState<'auto' | 'api' | 'manual'>('auto');
   const [originalBulkEntry, setOriginalBulkEntry] = useState<{ orderId: string; quantity: number; unit: QuantityUnit } | null>(null);
   const [title, setTitle] = useState('');
   const [titleEdited, setTitleEdited] = useState(false);
@@ -181,6 +182,7 @@ export const BulkTransportWorkflow: React.FC = () => {
         setBillNumber(bulk.billNumber || firstTransport?.billNumber || '');
         setTotalReceivedWeight(bulk.totalReceivedWeight || 0);
         setTotalOrderEntry(bulk.orderEntry || 0);
+        setOrderEntryMode('api');
         setOriginalBulkEntry({ orderId: bulkOrderId, quantity: bulk.orderEntry || 0, unit: bulkOrderUnit });
         setTitle(bulk.title);
         setTitleEdited(true);
@@ -216,12 +218,6 @@ export const BulkTransportWorkflow: React.FC = () => {
   const originalOrderEntry = originalBulkEntry?.orderId === orderId
     ? convertQuantityUnit(originalBulkEntry.quantity, originalBulkEntry.unit, selectedUnit)
     : 0;
-  const orderProgress = calculateBulkOrderProgress(
-    contractQuantity,
-    selectedOrder?.quantityFulfilled || 0,
-    selectedOrder ? totalOrderEntry : 0,
-    originalOrderEntry
-  );
   useEffect(() => {
     if (!titleEdited) setTitle(`${billNumber} : Bulk Dispatch - ${selectedOrder?.orderNumber || ''}`.trim());
   }, [billNumber, selectedOrder?.orderNumber, titleEdited]);
@@ -229,6 +225,13 @@ export const BulkTransportWorkflow: React.FC = () => {
   const selectedLocations = sourceIds.map(id => locations.find(location => location.id === id)).filter((item): item is TransportClientOption => Boolean(item));
   const allTrucks = sourceIds.flatMap(sourceId => (trucks[sourceId] || []).map(row => ({ ...row, sourceId })));
   const grossTotal = allTrucks.reduce((total, row) => total + row.grossWeight, 0);
+  const orderEntry = orderEntryMode === 'auto' ? grossTotal : totalOrderEntry;
+  const orderProgress = calculateBulkOrderProgress(
+    contractQuantity,
+    selectedOrder?.quantityFulfilled || 0,
+    selectedOrder ? orderEntry : 0,
+    originalOrderEntry
+  );
   const totalBags = allTrucks.reduce((total, row) => total + (row.bagNumbers || 0), 0);
   const receivedWeightDiff = grossTotal - totalReceivedWeight;
   const formatSelectedQuantity = (value: number) =>
@@ -256,6 +259,9 @@ export const BulkTransportWorkflow: React.FC = () => {
 
   const updateTruck = (sourceId: string, rowId: string, field: keyof TruckRow, value: string | number | boolean) => {
     setTrucks(current => ({ ...current, [sourceId]: (current[sourceId] || []).map(row => row.id === rowId ? { ...row, [field]: value } : row) }));
+    if (field === 'grossWeight') {
+      setOrderEntryMode(current => current === 'api' ? 'auto' : current);
+    }
   };
 
   const changeOrder = (nextOrderId: string) => {
@@ -286,6 +292,7 @@ export const BulkTransportWorkflow: React.FC = () => {
       const remaining = sourceIds.filter(id => id !== sourceId);
       setSourceIds(remaining);
       setTrucks(current => { const next = { ...current }; delete next[sourceId]; return next; });
+      setOrderEntryMode(current => current === 'api' ? 'auto' : current);
       if (activeSourceId === sourceId) setActiveSourceId(remaining[0] || '');
     } else {
       setSourceIds(current => [...current, sourceId]);
@@ -318,7 +325,7 @@ export const BulkTransportWorkflow: React.FC = () => {
     }));
     try {
       const payload = {
-        title: title.trim(), loadingDate, unloadingDate, billNumber: billNumber.trim(), totalReceivedWeight, orderEntry: totalOrderEntry, orderId: selectedOrder.id, billingFirmId,
+        title: title.trim(), loadingDate, unloadingDate, billNumber: billNumber.trim(), totalReceivedWeight, orderEntry, orderId: selectedOrder.id, billingFirmId,
         transporterId, toClientId: destinationId, commodityId: selectedOrder.commodityId, status, transports
       };
       if (editingBulkId) {
@@ -371,8 +378,8 @@ export const BulkTransportWorkflow: React.FC = () => {
         }))]} /></div>
         <label className="block text-xs font-medium text-slate-700">Status<select value={status} onChange={event => setStatus(event.target.value as TransportStatus)} className="mt-1 w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white"><option value="PENDING">Loading / Pending</option><option value="DELIVERY">In Transit / Delivery</option><option value="FINANCE">Unloaded / Finance</option><option value="PAID">Settled / Paid</option></select></label>
         <div><label htmlFor="bulk-unloading-date" className="mb-1 block text-xs font-medium text-slate-700">Unload date</label><DateInput id="bulk-unloading-date" value={unloadingDate} onChange={setUnloadingDate} /></div>
-        <label className="block text-xs font-medium text-slate-700">Total received weight ({getShortUnitLabel(selectedUnit)})<DecimalInput aria-label={`Total received weight in ${getShortUnitLabel(selectedUnit)}`} value={totalReceivedWeight} onChange={value => { setTotalReceivedWeight(value); setTotalOrderEntry(value); }} className="mt-1 w-full text-xs border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none" /></label>
-        <label className="block text-xs font-medium text-slate-700">Total Order Entry ({getShortUnitLabel(selectedUnit)})<DecimalInput aria-label={`Total order entry in ${getShortUnitLabel(selectedUnit)}`} value={totalOrderEntry} onChange={setTotalOrderEntry} className="mt-1 w-full text-xs border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none" /></label>
+        <label className="block text-xs font-medium text-slate-700">Total received weight ({getShortUnitLabel(selectedUnit)})<DecimalInput aria-label={`Total received weight in ${getShortUnitLabel(selectedUnit)}`} value={totalReceivedWeight} onChange={setTotalReceivedWeight} className="mt-1 w-full text-xs border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none" /></label>
+        <label className="block text-xs font-medium text-slate-700">Total Order Entry ({getShortUnitLabel(selectedUnit)})<DecimalInput aria-label={`Total order entry in ${getShortUnitLabel(selectedUnit)}`} value={orderEntry} onChange={value => { setTotalOrderEntry(value); setOrderEntryMode('manual'); }} className="mt-1 w-full text-xs border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none" /></label>
       </div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
@@ -486,7 +493,7 @@ export const BulkTransportWorkflow: React.FC = () => {
                     <td className="px-3 py-2 text-right">{numericField(`Received weight in ${getShortUnitLabel(selectedUnit)}`, row.receivedWeight, value => updateTruck(activeSourceId, row.id, 'receivedWeight', value))}</td>
                     <td className="px-3 py-2 text-center"><input type="checkbox" checked={row.anugya} onChange={event => updateTruck(activeSourceId, row.id, 'anugya', event.target.checked)} aria-label="Anugya" className="h-4 w-4 rounded border-slate-300 text-blue-600" /></td>
                     <td className="px-3 py-2 text-center"><input type="checkbox" checked={row.gatepass} onChange={event => updateTruck(activeSourceId, row.id, 'gatepass', event.target.checked)} aria-label="Gate pass" className="h-4 w-4 rounded border-slate-300 text-blue-600" /></td>
-                    <td className="px-3 py-2 text-center"><button type="button" onClick={() => setTrucks(current => { const rows = (current[activeSourceId] || []).filter(item => item.id !== row.id); return { ...current, [activeSourceId]: rows.map((item, index) => ({ ...item, sortOrder: index + 1 })) }; })} aria-label="Delete truck" className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"><Trash2 className="w-4 h-4" /></button></td>
+                    <td className="px-3 py-2 text-center"><button type="button" onClick={() => { setTrucks(current => { const rows = (current[activeSourceId] || []).filter(item => item.id !== row.id); return { ...current, [activeSourceId]: rows.map((item, index) => ({ ...item, sortOrder: index + 1 })) }; }); setOrderEntryMode(current => current === 'api' ? 'auto' : current); }} aria-label="Delete truck" className="p-1.5 text-red-600 hover:bg-red-50 rounded cursor-pointer"><Trash2 className="w-4 h-4" /></button></td>
                   </tr>
                 );
               })}
@@ -499,7 +506,7 @@ export const BulkTransportWorkflow: React.FC = () => {
     <section className="bg-slate-900 text-white p-5 rounded-lg space-y-4">
       <h2 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-200"><Truck className="w-4 h-4 text-blue-300" />Dispatch summary</h2>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4"><div><span className="block text-[10px] uppercase text-slate-400">Total trucks</span><strong className="text-lg tabular-nums">{allTrucks.length}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total gross allocation</span><strong className={`text-lg tabular-nums ${Math.abs(grossTotal - orderProgress.available) < 0.01 ? 'text-emerald-400' : 'text-amber-300'}`}>{formatSelectedQuantity(grossTotal)}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total bags</span><strong className="text-lg tabular-nums">{totalBags}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total received weight</span><strong className="text-lg tabular-nums">{formatSelectedQuantity(totalReceivedWeight)}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Diff (Gross - Received)</span><strong className="text-lg tabular-nums text-red-400">{formatSelectedQuantity(receivedWeightDiff)}</strong></div></div>
-      {totalOrderEntry > orderProgress.available + 0.01 && <p className="rounded-md bg-amber-400/10 border border-amber-400/30 px-3 py-2 text-xs text-amber-200">Order entry is above the remaining order quantity. You can still save this dispatch.</p>}
+      {orderEntry > orderProgress.available + 0.01 && <p className="rounded-md bg-amber-400/10 border border-amber-400/30 px-3 py-2 text-xs text-amber-200">Order entry is above the remaining order quantity. You can still save this dispatch.</p>}
       {locationSummary.length > 0 && <div className="overflow-x-auto border border-slate-700 rounded-lg"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-slate-800 text-slate-300"><tr><th className="px-3 py-2">Source location</th><th className="px-3 py-2 text-right">Trucks</th><th className="px-3 py-2 text-right">Gross ({getShortUnitLabel(selectedUnit)})</th><th className="px-3 py-2 text-right">Bags</th></tr></thead><tbody className="divide-y divide-slate-700">{locationSummary.map(item => <tr key={item.location.id}><td className="px-3 py-2">{item.location.name}</td><td className="px-3 py-2 text-right tabular-nums">{item.rows.length}</td><td className="px-3 py-2 text-right tabular-nums">{formatSelectedQuantity(item.gross)}</td><td className="px-3 py-2 text-right tabular-nums">{item.bags}</td></tr>)}</tbody></table></div>}
       <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-700"><button type="button" onClick={() => navigate(returnPage)} className="px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white rounded-lg cursor-pointer">Cancel</button><button type="submit" disabled={!allTrucks.length} className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer"><CheckCircle className="w-4 h-4" />Save {allTrucks.length} transport{allTrucks.length === 1 ? '' : 's'}</button></div>
     </section>
