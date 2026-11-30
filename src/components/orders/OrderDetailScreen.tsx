@@ -108,7 +108,7 @@ export const OrderDetailScreen: React.FC = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate('orders')}
+            onClick={() => navigate('orders', { orderType: pageParams.orderType })}
             className="px-3 py-1.5 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
           >
             Return to Orders
@@ -194,7 +194,7 @@ export const OrderDetailScreen: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('orders')}
+            onClick={() => navigate('orders', { orderType: order.type })}
             className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />

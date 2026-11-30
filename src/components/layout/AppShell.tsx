@@ -250,7 +250,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         {/* Mobile Navigation Drawer */}
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-40 md:hidden flex">
+          <div className="fixed inset-0 z-50 md:hidden flex">
             <div
               className="fixed inset-0 bg-slate-900/50 backdrop-blur-2xs transition-opacity"
               onClick={() => setMobileMenuOpen(false)}

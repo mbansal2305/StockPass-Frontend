@@ -271,11 +271,19 @@ export const TransportFormScreen: React.FC = () => {
   const handleAddItem = (orderType: 'SALES ORDER' | 'PURCHASE ORDER') => {
     if (formData.orderless) return;
     const orderOptions = orderType === 'SALES ORDER' ? salesOrdersForCommodity : purchaseOrdersForCommodity;
-    const unallocatedOrder = orderOptions.find(o =>
+    const availableOrder = orderOptions.find(o =>
       o.status === 'PENDING' && !items.some(item => sameId(item.orderId, o.id))
     ) || orderOptions.find(o => !items.some(item => sameId(item.orderId, o.id)));
-    if (unallocatedOrder) {
-      setItems([...items, { orderId: unallocatedOrder.id, allocatedQuantity: 0, orderEntryQuantity: 0 }]);
+    if (availableOrder) {
+      const initialQuantity = items.some(item => getOrderType(item) === orderType)
+        ? 0
+        : formData.grossWeight;
+      setItems([...items, {
+        orderId: '',
+        orderType,
+        allocatedQuantity: initialQuantity,
+        orderEntryQuantity: initialQuantity
+      }]);
       setErrors(previous => {
         const { items: _itemsError, ...remainingErrors } = previous;
         return remainingErrors;
@@ -304,16 +312,23 @@ export const TransportFormScreen: React.FC = () => {
   };
 
   const handleItemOrderChange = (index: number, orderId: string) => {
-    if (items.some((item, itemIndex) => itemIndex !== index && sameId(item.orderId, orderId))) {
+    if (orderId && items.some((item, itemIndex) =>
+      itemIndex !== index && item.orderId && sameId(item.orderId, orderId)
+    )) {
       showToast('This order is already attached to this transport', 'error');
       return;
     }
     const next = [...items];
-    next[index] = { ...next[index], orderId, orderEntryQuantity: 0 };
+    next[index] = {
+      ...next[index],
+      orderId,
+      orderEntryQuantity: index === 0 ? next[index].orderEntryQuantity : 0
+    };
     setItems(next);
     setErrors(previous => {
       const { items: _itemsError, ...remainingErrors } = previous;
       delete remainingErrors[`orderEntry-${index}`];
+      delete remainingErrors.items;
       return remainingErrors;
     });
   };
@@ -444,7 +459,7 @@ export const TransportFormScreen: React.FC = () => {
                         wrapOptions
                         portalOptions
                         options={[
-                          ...(!orderOptions.some(option => sameId(option.id, item.orderId))
+                          ...(item.orderId && !orderOptions.some(option => sameId(option.id, item.orderId))
                             ? [{
                               id: item.orderId,
                               label: item.orderNumber || item.orderId,
@@ -534,10 +549,14 @@ export const TransportFormScreen: React.FC = () => {
     }
 
     const duplicateOrder = items.find((item, index) =>
-      items.some((otherItem, otherIndex) =>
+      item.orderId && items.some((otherItem, otherIndex) =>
+        otherItem.orderId &&
         otherIndex !== index && sameId(otherItem.orderId, item.orderId)
       )
     );
+    if (items.some(item => !String(item.orderId || '').trim())) {
+      newErrors.items = 'Please select an order for each allocation';
+    }
     if (duplicateOrder) {
       newErrors.items = 'Each order can only be attached once to a transport.';
     }

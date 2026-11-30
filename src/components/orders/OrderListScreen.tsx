@@ -99,7 +99,9 @@ export const OrderListScreen: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [typeFilter, setTypeFilter] = useState<OrderType>('SALES ORDER');
+  const [typeFilter, setTypeFilter] = useState<OrderType>(
+    pageParams.orderType === 'PURCHASE ORDER' ? 'PURCHASE ORDER' : 'SALES ORDER'
+  );
   const [statusFilter, setStatusFilter] = useState<string>(pageParams.statusFilter || 'PENDING');
   const [contractDateFrom, setContractDateFrom] = useState('');
   const [contractDateTo, setContractDateTo] = useState('');
@@ -773,13 +775,13 @@ export const OrderListScreen: React.FC = () => {
                       tabIndex={0}
                       onClick={(event) => {
                         if ((event.target as HTMLElement).closest('button, a, input, select')) return;
-                        navigate('order-detail', { orderId: order.id });
+                        navigate('order-detail', { orderId: order.id, orderType: order.type });
                       }}
                       onKeyDown={(event) => {
                         if (event.target !== event.currentTarget) return;
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault();
-                          navigate('order-detail', { orderId: order.id });
+                          navigate('order-detail', { orderId: order.id, orderType: order.type });
                         }
                       }}
                       aria-label={`View order ${order.orderNumber}`}
@@ -794,7 +796,7 @@ export const OrderListScreen: React.FC = () => {
                       <td className="px-4 py-3">
                         <button
                           type="button"
-                          onClick={() => navigate('order-detail', { orderId: order.id })}
+                          onClick={() => navigate('order-detail', { orderId: order.id, orderType: order.type })}
                           className="text-left cursor-pointer"
                         >
                           <span className={order.type === 'SALES ORDER' && order.isDummy
@@ -1013,7 +1015,7 @@ export const OrderListScreen: React.FC = () => {
                                   type="button"
                                   onClick={() => {
                                     setOpenActionMenuId(null);
-                                    navigate('order-detail', { orderId: order.id });
+                                    navigate('order-detail', { orderId: order.id, orderType: order.type });
                                   }}
                                   className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-blue-600 cursor-pointer"
                                 >
