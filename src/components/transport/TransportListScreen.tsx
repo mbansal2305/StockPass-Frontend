@@ -803,6 +803,15 @@ export const TransportListScreen: React.FC = () => {
                       {/* Bill Number */}
                       <td className="px-4 py-3 font-mono font-medium text-slate-900">
                         <div className="flex items-center gap-2">
+                          {t.transportType && t.transportType !== 'Normal' && (
+                            <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
+                              t.transportType === 'Finance'
+                                ? 'border-purple-200 bg-purple-50 text-purple-800'
+                                : 'border-blue-200 bg-blue-50 text-blue-800'
+                            }`}>
+                              {t.transportType === 'Finance' ? 'Fin' : 'Del'}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={() => void (t.bulkTransport
@@ -816,15 +825,6 @@ export const TransportListScreen: React.FC = () => {
                             <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-teal-800">
                               <Layers className="h-2.5 w-2.5" aria-hidden="true" />
                               Bulk
-                            </span>
-                          )}
-                          {t.transportType && t.transportType !== 'Normal' && (
-                            <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide ${
-                              t.transportType === 'Finance'
-                                ? 'border-purple-200 bg-purple-50 text-purple-800'
-                                : 'border-blue-200 bg-blue-50 text-blue-800'
-                            }`}>
-                              {t.transportType}
                             </span>
                           )}
                           {t.orderless && (

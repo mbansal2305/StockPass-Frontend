@@ -999,7 +999,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                   <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[107px] z-20 w-[95px] max-w-[95px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex min-w-0 items-center gap-1">
                       {transport.transportType && transport.transportType !== 'Normal' && (
-                        <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide ${
+                        <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
                           transport.transportType === 'Finance'
                             ? 'border-purple-200 bg-purple-50 text-purple-800'
                             : 'border-blue-200 bg-blue-50 text-blue-800'

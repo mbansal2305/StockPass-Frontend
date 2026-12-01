@@ -204,16 +204,16 @@ export const TransportDetailScreen: React.FC = () => {
           </button>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="font-mono text-xl font-bold text-slate-900">{transport.billNumber}</span>
               {transport.transportType && transport.transportType !== 'Normal' && (
-                <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide ${
+                <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[12px] font-bold tracking-wide ${
                   transport.transportType === 'Finance'
                     ? 'border-purple-200 bg-purple-50 text-purple-800'
                     : 'border-blue-200 bg-blue-50 text-blue-800'
                 }`}>
-                  {transport.transportType}
+                  {transport.transportType === 'Finance' ? 'Fin' : 'Del'}
                 </span>
               )}
+              <span className="font-mono text-xl font-bold text-slate-900">{transport.billNumber}</span>
               <span
                 className="inline-flex min-w-0 max-w-full items-center gap-1 truncate text-xs font-sans font-semibold text-violet-700"
                 title={`Billing firm: ${billingFirmName}`}
