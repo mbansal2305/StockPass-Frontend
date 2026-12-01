@@ -210,7 +210,7 @@ export const TransportDetailScreen: React.FC = () => {
                     ? 'border-purple-200 bg-purple-50 text-purple-800'
                     : 'border-blue-200 bg-blue-50 text-blue-800'
                 }`}>
-                  {transport.transportType === 'Finance' ? 'Fin' : 'Del'}
+                  {transport.transportType === 'Finance' ? 'FIN' : 'DEL'}
                 </span>
               )}
               <span className="font-mono text-xl font-bold text-slate-900">{transport.billNumber}</span>

@@ -809,7 +809,7 @@ export const TransportListScreen: React.FC = () => {
                                 ? 'border-purple-200 bg-purple-50 text-purple-800'
                                 : 'border-blue-200 bg-blue-50 text-blue-800'
                             }`}>
-                              {t.transportType === 'Finance' ? 'Fin' : 'Del'}
+                              {t.transportType === 'Finance' ? 'FIN' : 'DEL'}
                             </span>
                           )}
                           <button

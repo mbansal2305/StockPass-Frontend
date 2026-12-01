@@ -70,6 +70,13 @@ export interface TransportPaymentUpdate {
   notes: string;
 }
 
+export interface TransportUnloadUpdate {
+  id: string;
+  receivedWeight: number;
+  unloadDate: string;
+  status?: TransportStatus;
+}
+
 type TransportWrite = Omit<Partial<Transport>, 'transporterId'>
   & { transporterId?: string | null }
   & Pick<Transport, 'billingFirmId' | 'commodityId'>;
@@ -803,6 +810,15 @@ export const transportsApi = {
     appendValue(form, 'status', payment.status.toLowerCase());
     form.append('notes', payment.notes);
     await apiClient.patchForm<any>('/transports/upd', form);
+  },
+
+  async updateUnloadDetails(update: TransportUnloadUpdate): Promise<void> {
+    const form = new FormData();
+    appendValue(form, 'id', numericId(update.id));
+    appendValue(form, 'rcvd_wt', roundToTwoDecimals(update.receivedWeight));
+    form.append('unload_date', update.unloadDate);
+    appendValue(form, 'status', update.status?.toLowerCase());
+    await apiClient.patchForm<any>('/transports/unload/upd/', form);
   },
 
   async updateStatus(id: string, status: TransportStatus): Promise<Transport> {

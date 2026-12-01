@@ -10,7 +10,7 @@ import { DecimalInput } from '../common/DecimalInput';
 import { DateInput } from '../common/DateInput';
 import { parseDateInputValue } from '../../utils/dateInput';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
-import { Building2, ChevronDown, Edit2, FileSpreadsheet, FilterX, Printer, RefreshCw, Search, SlidersHorizontal, Wallet, X, Calendar } from 'lucide-react';
+import { Building2, Calendar, Check, CheckCheck, ChevronDown, Edit2, FileSpreadsheet, FilterX, Printer, RefreshCw, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
 import { TransportPaymentBill } from './TransportPaymentBill';
 import { MultiSearchableSelect, SearchableOption } from '../common/SearchableSelect';
 
@@ -264,6 +264,7 @@ export const TransportPaymentsScreen: React.FC = () => {
   const [exportPaymentDrafts, setExportPaymentDrafts] = useState<Record<string, ExportPaymentDraft>>({});
   const [submittedRows, setSubmittedRows] = useState<Record<string, SubmittedPaymentRow>>({});
   const [pendingEdit, setPendingEdit] = useState<Transport | null>(null);
+  const [pendingUnloadCompletion, setPendingUnloadCompletion] = useState<Transport | null>(null);
   const [printTransport, setPrintTransport] = useState<Transport | null>(null);
   const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
@@ -577,6 +578,63 @@ export const TransportPaymentsScreen: React.FC = () => {
     }
   };
 
+  const saveUnloadDetails = async (transport: Transport, status?: TransportStatus) => {
+    if (!validateUnloadDate(transport)) return;
+
+    const draft = getDraft(transport);
+    setSavingId(transport.id);
+    try {
+      await transportsApi.updateUnloadDetails({
+        id: transport.id,
+        receivedWeight: draft.receivedWeight,
+        unloadDate: draft.unloadDate,
+        status
+      });
+      const updatedDraft = { ...draft, ...(status ? { status } : {}) };
+      setDrafts(previous => ({ ...previous, [transport.id]: updatedDraft }));
+      setUnloadDateDrafts(previous => {
+        const next = { ...previous };
+        delete next[transport.id];
+        return next;
+      });
+      setSubmittedRows(previous => {
+        const existing = previous[transport.id];
+        const baseline = existing?.draft || draftFromTransport(transport);
+        return {
+          ...previous,
+          [transport.id]: {
+            draft: {
+              ...baseline,
+              receivedWeight: draft.receivedWeight,
+              unloadDate: draft.unloadDate,
+              ...(status ? { status } : {})
+            },
+            exportPaymentDraft: existing?.exportPaymentDraft || { amount: 0, mode: 'advance' },
+            exportLocked: existing?.exportLocked || false
+          }
+        };
+      });
+      if (status) {
+        setPendingUnloadCompletion(null);
+        setRefreshSequence(sequence => sequence + 1);
+        showToast(`Transport ${transport.billNumber} marked ${status.toLowerCase()}.`, 'success');
+      } else {
+        showToast(`Unload details saved for ${transport.billNumber}.`, 'success');
+      }
+    } catch (error: any) {
+      showToast(error.message || 'Failed to save unload details', 'error');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const getUnloadCompletionStatus = (transport: Transport): TransportStatus =>
+    transport.transportType === 'Delivery'
+      ? 'DELIVERY'
+      : transport.transportType === 'Finance'
+        ? 'FINANCE'
+        : 'PAID';
+
   const editTransport = async () => {
     if (!pendingEdit) return;
     const transportId = pendingEdit.id;
@@ -830,7 +888,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               <th className="sticky left-[282px] top-0 z-40 w-[90px] bg-slate-50 px-1 py-2">Route</th>
               <th className="sticky left-[372px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
               <th className="sticky top-0 z-30 w-[90px] bg-slate-50 px-2 py-2 text-right">Rcvd Wt</th>
-              <th className="sticky top-0 z-30 w-[116px] bg-slate-50 px-2 py-2">Unload Date</th>
+              <th className="sticky top-0 z-30 w-[168px] bg-slate-50 px-2 py-2">Unload Date</th>
               <th className="sticky top-0 z-30 w-[120px] bg-slate-50 px-2 py-2">Agreed Rent</th>
               <th className="sticky top-0 z-30 w-[80px] bg-slate-50 px-2 py-2 text-right">Total Rent</th>
               <th className="sticky top-0 z-30 w-[80px] bg-slate-50 px-2 py-2 text-right">Adv. by Party / Hammali</th>
@@ -864,6 +922,9 @@ export const TransportPaymentsScreen: React.FC = () => {
                   || Boolean(unloadDateDrafts[transport.id] && !parseDateInputValue(unloadDateDrafts[transport.id]))
                 : draft.status !== baselineDraft.status;
               const exportLocked = submittedRow?.exportLocked === true;
+              const isRestrictedPendingTransport = isPendingTab
+                && (transport.transportType === 'Finance' || transport.transportType === 'Delivery');
+              const disablePendingPaymentFields = !isPendingTab || isRestrictedPendingTransport;
               const gross = Number(transport.grossWeight) || 0;
               const [grossValue, grossUnit] = formatQuantityWithUnit(gross, transport.grossWeightUnit).split(' ');
               const commodityName = transport.commodityName || commodityMap.get(transport.commodityId)?.name || '-';
@@ -1004,7 +1065,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                             ? 'border-purple-200 bg-purple-50 text-purple-800'
                             : 'border-blue-200 bg-blue-50 text-blue-800'
                         }`}>
-                          {transport.transportType === 'Finance' ? 'Fin' : 'Del'}
+                          {transport.transportType === 'Finance' ? 'FIN' : 'DEL'}
                         </span>
                       )}
                       <div className="min-w-0 truncate font-mono font-bold text-slate-900" title={transport.billNumber}>
@@ -1046,7 +1107,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-2 py-2">
-                    <div className="w-[100px]">
+                    <div className="flex items-center gap-1">
+                      <div className="w-[100px] shrink-0">
                       <DateInput
                         id={`payment-unload-date-${transport.id}`}
                         ariaLabel={`Unload date for bill ${transport.billNumber}`}
@@ -1057,45 +1119,70 @@ export const TransportPaymentsScreen: React.FC = () => {
                         disabled={!isPendingTab}
                         compact
                       />
+                      </div>
+                      {isPendingTab && (
+                        <>
+                          <button
+                            type="button"
+                            aria-label="Save received weight and unload date"
+                            title="Save received weight and unload date"
+                            disabled={savingId === transport.id}
+                            onClick={() => void saveUnloadDetails(transport)}
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Check className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            aria-label={`Save details and mark ${getUnloadCompletionStatus(transport).toLowerCase()}`}
+                            title={`Save details and mark ${getUnloadCompletionStatus(transport).toLowerCase()}`}
+                            disabled={savingId === transport.id}
+                            onClick={() => setPendingUnloadCompletion(transport)}
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center text-slate-500 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <CheckCheck className="h-4 w-4" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">
                       <div className="inline-flex shrink-0 rounded border border-slate-200 bg-slate-100 p-0.5">
-                        <button type="button" disabled={!isPendingTab} aria-pressed={draft.rentType === 'per_unit'} onClick={() => updateDraft(transport, { rentType: 'per_unit' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${draft.rentType === 'per_unit' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Per {unitName(transport.grossWeightUnit)}</button>
-                        <button type="button" disabled={!isPendingTab} aria-pressed={draft.rentType === 'fix'} onClick={() => updateDraft(transport, { rentType: 'fix' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${draft.rentType === 'fix' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Fix</button>
+                        <button type="button" disabled={disablePendingPaymentFields} aria-pressed={draft.rentType === 'per_unit'} onClick={() => updateDraft(transport, { rentType: 'per_unit' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${draft.rentType === 'per_unit' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Per {unitName(transport.grossWeightUnit)}</button>
+                        <button type="button" disabled={disablePendingPaymentFields} aria-pressed={draft.rentType === 'fix'} onClick={() => updateDraft(transport, { rentType: 'fix' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${draft.rentType === 'fix' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Fix</button>
                       </div>
-                      <DecimalInput value={draft.rent} onChange={rent => updateDraft(transport, { rent })} disabled={!isPendingTab} className="w-[85px] shrink-0 rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" />
+                      <DecimalInput value={draft.rent} onChange={rent => updateDraft(transport, { rent })} disabled={disablePendingPaymentFields} className="w-[85px] shrink-0 rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" />
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums text-slate-800">{formatCurrency(totalRent)}</td>
-                  <td className="px-2 py-2"><DecimalInput aria-label="Advance by party" value={draft.advanceByClient} onChange={advanceByClient => updateDraft(transport, { advanceByClient })} disabled={!isPendingTab} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
-                  <td className="px-2 py-2"><DecimalInput aria-label="Advance paid" value={paymentAmounts.advanceByFirm} onChange={advanceByFirm => updateDraft(transport, { advanceByFirm: Math.max(0, advanceByFirm - (exportPaymentDraft.mode === 'advance' ? exportPaymentDraft.amount : 0)) })} disabled={!isPendingTab} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
-                  <td className="px-2 py-2"><DecimalInput aria-label="Shortage" value={draft.shortageAmount} onChange={shortageAmount => updateDraft(transport, { shortageAmount })} disabled={!isPendingTab} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
-                  <td className="px-2 py-2"><DecimalInput aria-label="Extra" value={draft.extraAmount} onChange={extraAmount => updateDraft(transport, { extraAmount })} disabled={!isPendingTab} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
-                  <td className="px-2 py-2"><DecimalInput aria-label="Paid" value={paymentAmounts.finalPaid} onChange={finalPaid => exportPaymentDraft.mode === 'paid' ? updateExportPaymentDraft(transport, { amount: finalPaid }) : updateDraft(transport, { finalPaid })} disabled={!isPendingTab} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
+                  <td className="px-2 py-2"><DecimalInput aria-label="Advance by party" value={draft.advanceByClient} onChange={advanceByClient => updateDraft(transport, { advanceByClient })} disabled={disablePendingPaymentFields} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
+                  <td className="px-2 py-2"><DecimalInput aria-label="Advance paid" value={paymentAmounts.advanceByFirm} onChange={advanceByFirm => updateDraft(transport, { advanceByFirm: Math.max(0, advanceByFirm - (exportPaymentDraft.mode === 'advance' ? exportPaymentDraft.amount : 0)) })} disabled={disablePendingPaymentFields} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
+                  <td className="px-2 py-2"><DecimalInput aria-label="Shortage" value={draft.shortageAmount} onChange={shortageAmount => updateDraft(transport, { shortageAmount })} disabled={disablePendingPaymentFields} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
+                  <td className="px-2 py-2"><DecimalInput aria-label="Extra" value={draft.extraAmount} onChange={extraAmount => updateDraft(transport, { extraAmount })} disabled={disablePendingPaymentFields} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
+                  <td className="px-2 py-2"><DecimalInput aria-label="Paid" value={paymentAmounts.finalPaid} onChange={finalPaid => exportPaymentDraft.mode === 'paid' ? updateExportPaymentDraft(transport, { amount: finalPaid }) : updateDraft(transport, { finalPaid })} disabled={disablePendingPaymentFields} className="ml-auto block w-[85px] rounded border border-slate-300 px-1.5 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
                   <td className={`whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums ${left < 100 ? 'text-emerald-700' : 'text-red-700'}`}>{formatCurrency(left)}</td>
                   {isPendingTab && <td className="px-1 py-2">
                     <div className="flex items-center gap-1">
                       <div className="inline-flex shrink-0 rounded border border-slate-200 bg-slate-100 p-0.5">
-                        <button type="button" disabled={exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'advance'} onClick={() => updateExportPaymentDraft(transport, { mode: 'advance' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'advance' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Adv</button>
-                        <button type="button" disabled={exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'paid'} onClick={() => updateExportPaymentDraft(transport, { mode: 'paid' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'paid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Paid</button>
+                        <button type="button" disabled={isRestrictedPendingTransport || exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'advance'} onClick={() => updateExportPaymentDraft(transport, { mode: 'advance' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'advance' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Adv</button>
+                        <button type="button" disabled={isRestrictedPendingTransport || exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'paid'} onClick={() => updateExportPaymentDraft(transport, { mode: 'paid' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'paid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Paid</button>
                       </div>
-                      <DecimalInput aria-label="Export amount" value={exportPaymentDraft.amount} onChange={amount => updateExportPaymentDraft(transport, { amount })} disabled={exportLocked || savingId === transport.id} className={`w-[72px] shrink-0 rounded px-1 py-1 text-right text-[11px] tabular-nums disabled:cursor-not-allowed ${exportLocked ? 'border-2 border-green-600 bg-green-50 text-green-800' : exportPaymentDraft.amount > 0 ? 'border-2 border-green-600 text-slate-900' : 'border border-slate-300 text-slate-900'}`} />
+                      <DecimalInput aria-label="Export amount" value={exportPaymentDraft.amount} onChange={amount => updateExportPaymentDraft(transport, { amount })} disabled={isRestrictedPendingTransport || exportLocked || savingId === transport.id} className={`w-[72px] shrink-0 rounded px-1 py-1 text-right text-[11px] tabular-nums disabled:cursor-not-allowed ${exportLocked ? 'border-2 border-green-600 bg-green-50 text-green-800' : exportPaymentDraft.amount > 0 ? 'border-2 border-green-600 text-slate-900' : 'border border-slate-300 text-slate-900'}`} />
                     </div>
                   </td>}
-                  <td className="px-2 py-2"><input aria-label="Payment notes" value={draft.notes} onChange={event => updateDraft(transport, { notes: event.target.value })} disabled={!isPendingTab} className="w-full min-w-[150px] rounded border border-slate-300 px-1.5 py-1 text-[11px] text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
+                  <td className="px-2 py-2"><input aria-label="Payment notes" value={draft.notes} onChange={event => updateDraft(transport, { notes: event.target.value })} disabled={disablePendingPaymentFields} className="w-full min-w-[150px] rounded border border-slate-300 px-1.5 py-1 text-[11px] text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
                   <td className="px-0 py-2">
-                    <select value={isPaidTab && !canManagePaidTransports ? transport.status : draft.status} onChange={event => updateDraft(transport, { status: event.target.value as TransportStatus })} disabled={isPaidTab && !canManagePaidTransports} className={`w-[68px] rounded border px-1 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${statusSelectColor}`}>
+                    <select value={isPaidTab && !canManagePaidTransports ? transport.status : draft.status} onChange={event => updateDraft(transport, { status: event.target.value as TransportStatus })} disabled={isRestrictedPendingTransport || (isPaidTab && !canManagePaidTransports)} className={`w-[68px] rounded border px-1 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${statusSelectColor}`}>
                       <option value="DRAFT">Draft</option>
                       <option value="PENDING">Pending</option>
-                      <option value="DELIVERY">Delivery</option>
-                      <option value="FINANCE">Finance</option>
-                      <option value="PAID">Paid</option>
+                      {activeStatus !== 'PENDING' && activeStatus !== 'FINANCE' && activeStatus !== 'PAID' && <option value="DELIVERY">Delivery</option>}
+                      {activeStatus !== 'PENDING' && activeStatus !== 'DELIVERY' && activeStatus !== 'PAID' && <option value="FINANCE">Finance</option>}
+                      {activeStatus !== 'DELIVERY' && activeStatus !== 'FINANCE' && <option value="PAID">Paid</option>}
                     </select>
                   </td>
                   <td className="px-0 py-2">
-                    <button type="button" disabled={savingId === transport.id || !hasChanges || (isPaidTab && !canManagePaidTransports)} onClick={() => void savePayment(transport)} className={`mx-auto block w-[56px] rounded px-1 py-1.5 text-[9px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${submittedRow && !hasChanges ? 'bg-emerald-700 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-700'}`}>
+                    <button type="button" disabled={savingId === transport.id || !hasChanges || isRestrictedPendingTransport || (isPaidTab && !canManagePaidTransports)} onClick={() => void savePayment(transport)} className={`mx-auto block w-[56px] rounded px-1 py-1.5 text-[9px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${submittedRow && !hasChanges ? 'bg-emerald-700 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-700'}`}>
                       {savingId === transport.id ? 'Saving...' : submittedRow && !hasChanges ? 'Submitted' : 'Submit'}
                     </button>
                   </td>
@@ -1154,6 +1241,28 @@ export const TransportPaymentsScreen: React.FC = () => {
         variant="warning"
         onConfirm={() => void editTransport()}
         onCancel={() => setPendingEdit(null)}
+      />
+      <ConfirmationModal
+        isOpen={Boolean(pendingUnloadCompletion)}
+        title="Save details and complete transport?"
+        message={pendingUnloadCompletion
+          ? (
+            <>
+              Save received weight and unload date, then change <strong>{pendingUnloadCompletion.billNumber}</strong> status to{' '}
+              <strong>{getUnloadCompletionStatus(pendingUnloadCompletion).toLowerCase().replace(/^\w/, letter => letter.toUpperCase())}</strong>? This will{' '}
+              remove it from the pending tab.
+            </>
+          )
+          : ''}
+        confirmLabel={pendingUnloadCompletion && savingId === pendingUnloadCompletion.id ? 'Saving...' : 'Save and complete'}
+        variant="primary"
+        disabled={Boolean(savingId)}
+        onConfirm={() => {
+          if (pendingUnloadCompletion) {
+            void saveUnloadDetails(pendingUnloadCompletion, getUnloadCompletionStatus(pendingUnloadCompletion));
+          }
+        }}
+        onCancel={() => setPendingUnloadCompletion(null)}
       />
     </div>
   );
