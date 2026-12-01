@@ -1,4 +1,4 @@
-import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportItem, TransportRentType, TransportStatus, Transporter } from '../types';
+import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportItem, TransportRentType, TransportStatus, TransportType, Transporter } from '../types';
 import { apiClient } from './client';
 import { transformBackendOrderToFrontend } from './orders';
 import { roundToTwoDecimals } from '../utils/numbers';
@@ -192,6 +192,13 @@ const normalizeStatus = (value: unknown): TransportStatus => {
   return 'PENDING';
 };
 
+const normalizeTransportType = (value: unknown): TransportType => {
+  const transportType = String(value ?? '').trim().toLowerCase();
+  if (transportType === 'delivery') return 'Delivery';
+  if (transportType === 'finance') return 'Finance';
+  return 'Normal';
+};
+
 const normalizeFlag = (value: unknown): boolean | string => {
   if (typeof value === 'boolean') return value;
   const text = String(value ?? '').trim();
@@ -258,6 +265,7 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     toClientId: relationId(raw?.to_client_id ?? raw?.toClientId ?? raw?.to_client, lookups.clients),
     toClientName: relationName(raw?.to_client) ?? raw?.to_client_name ?? raw?.toClientName ?? undefined,
     vehicleNumber: String(raw?.vehicle_no ?? raw?.vehicle_number ?? raw?.vehicleNumber ?? ''),
+    transportType: normalizeTransportType(raw?.transport_type ?? raw?.transportType),
     sortOrder: Number(raw?.sort_order ?? 0),
     transporterId: relationId(
       raw?.transporter_id !== undefined
@@ -349,6 +357,7 @@ function toTransportFormData(
     appendValue(form, field, typeof value === 'number' ? roundToTwoDecimals(value) : value);
   });
 
+  appendValue(form, 'transport_type', transport.transportType?.toLowerCase());
   if (transport.grossWeightUnit !== undefined) appendValue(form, 'gross_wt_unit', transport.grossWeightUnit);
   if (transport.anugya !== undefined) appendValue(form, 'anugya', toBooleanFlag(transport.anugya));
   if (transport.gatepass !== undefined) appendValue(form, 'gatepass', toBooleanFlag(transport.gatepass));

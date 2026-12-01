@@ -276,6 +276,7 @@ export interface TransportItem {
 
 export type TransportStatus = 'DRAFT' | 'PENDING' | 'DELIVERY' | 'FINANCE' | 'PAID' | 'REJECTED';
 export type TransportRentType = 'fix' | 'per_unit';
+export type TransportType = 'Normal' | 'Delivery' | 'Finance';
 
 export interface TransportBankDetails {
   transactionType?: string;
@@ -303,6 +304,7 @@ export interface Transport {
   toClientId: string;
   toClientName?: string;
   vehicleNumber: string;
+  transportType?: TransportType;
   sortOrder?: number;
   transporterId: string;
   transporterName?: string;

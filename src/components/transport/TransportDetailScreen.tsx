@@ -101,6 +101,8 @@ export const TransportDetailScreen: React.FC = () => {
   const canChangeStatus = (!isPaidTransport || isOwner)
     && (!isLabour || transport.status === 'PENDING' || transport.status === 'DELIVERY');
   const comm = commodityMap.get(transport.commodityId);
+  const commodityName = comm?.name || transport.commodityName || '-';
+  const commodityType = comm?.type || transport.commodityType;
   const transpName = transport.transporterId
     ? transport.transporterName || transporterMap.get(transport.transporterId) || '-'
     : 'Direct Transport';
@@ -109,6 +111,7 @@ export const TransportDetailScreen: React.FC = () => {
   const fromClientName = fromClient?.name || transport.fromClientName || '-';
   const toClientName = toClient?.name || transport.toClientName || '-';
   const billingFirm = clientMap.get(transport.billingFirmId);
+  const billingFirmName = billingFirm?.name || transport.billingFirmName || '-';
   const badge = getTransportStatusBadge(transport.status);
 
   // Calculations
@@ -202,12 +205,21 @@ export const TransportDetailScreen: React.FC = () => {
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className="font-mono text-xl font-bold text-slate-900">{transport.billNumber}</span>
+              {transport.transportType && transport.transportType !== 'Normal' && (
+                <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide ${
+                  transport.transportType === 'Finance'
+                    ? 'border-purple-200 bg-purple-50 text-purple-800'
+                    : 'border-blue-200 bg-blue-50 text-blue-800'
+                }`}>
+                  {transport.transportType}
+                </span>
+              )}
               <span
                 className="inline-flex min-w-0 max-w-full items-center gap-1 truncate text-xs font-sans font-semibold text-violet-700"
-                title={`Billing firm: ${billingFirm?.name || '-'}`}
+                title={`Billing firm: ${billingFirmName}`}
               >
                 <Building2 className="h-3 w-3 shrink-0" />
-                <span className="truncate">{billingFirm?.name || '-'}</span>
+                <span className="truncate">{billingFirmName}</span>
               </span>
               <span className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
                 {badge.label}
@@ -325,16 +337,18 @@ export const TransportDetailScreen: React.FC = () => {
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Billing Firm</span>
               <span
                 className="mt-0.5 inline-flex min-w-0 max-w-full items-center gap-1 truncate text-xs font-sans font-semibold text-violet-700"
-                title={`Billing firm: ${billingFirm?.name || '-'}`}
+                title={`Billing firm: ${billingFirmName}`}
               >
                 <Building2 className="h-3 w-3 shrink-0" />
-                <span className="truncate">{billingFirm?.name || '-'}</span>
+                <span className="truncate">{billingFirmName}</span>
               </span>
             </div>
 
             <div>
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Commodity Spec</span>
-              <div className="font-medium text-slate-800">{comm?.name || '-'} ({comm?.type})</div>
+              <div className="font-medium text-slate-800">
+                {commodityName}{commodityType ? ` (${commodityType})` : ''}
+              </div>
             </div>
 
             <div className="pt-2 border-t border-slate-100">
@@ -582,8 +596,8 @@ export const TransportDetailScreen: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {transport.items.map((item, idx) => {
                 const ord = orderMap.get(item.orderId);
-                const itemCommodityName = item.orderCommodity || (ord ? commodityMap.get(ord.commodityId)?.name : comm?.name);
-                const itemCommodityType = item.orderCommodityType || (ord ? commodityMap.get(ord.commodityId)?.type : comm?.type);
+                const itemCommodityName = item.orderCommodity || (ord ? commodityMap.get(ord.commodityId)?.name : commodityName);
+                const itemCommodityType = item.orderCommodityType || (ord ? commodityMap.get(ord.commodityId)?.type : commodityType);
                 const orderUnit = item.orderSizeUnit || ord?.unit || 'mt';
                 const orderQuantity = item.orderSize === undefined
                   ? ord ? convertWeightUnit(ord.quantity, ord.unit || 'mt', transport.grossWeightUnit || 'mt') : undefined

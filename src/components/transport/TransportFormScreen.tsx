@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { QuantityUnit, Transport, TransportRentType, TransportStatus, TransportItem } from '../../types';
+import { QuantityUnit, Transport, TransportRentType, TransportStatus, TransportType, TransportItem } from '../../types';
 import { masterApi, TransportClientOption, transportsApi } from '../../api';
 import {
   ArrowLeft,
@@ -91,6 +91,7 @@ export const TransportFormScreen: React.FC = () => {
     fromClientId: prefillFromClientId || '',
     toClientId: prefillToClientId || '',
     vehicleNumber: '',
+    transportType: 'Normal' as TransportType,
     transporterId: '',
     grossWeight: 0,
     grossWeightUnit: 'quintal' as QuantityUnit,
@@ -222,6 +223,7 @@ export const TransportFormScreen: React.FC = () => {
         fromClientId: existingTransport.fromClientId,
         toClientId: existingTransport.toClientId,
         vehicleNumber: existingTransport.vehicleNumber,
+        transportType: existingTransport.transportType || 'Normal',
         transporterId: existingTransport.transporterId || '',
         grossWeight: existingTransport.grossWeight,
         grossWeightUnit: existingTransport.grossWeightUnit || 'quintal',
@@ -591,6 +593,7 @@ export const TransportFormScreen: React.FC = () => {
         fromClientId: formData.fromClientId,
         toClientId: formData.toClientId,
         vehicleNumber: formData.vehicleNumber.trim().toUpperCase(),
+        transportType: formData.transportType,
         transporterId: formData.transporterId || null,
         grossWeight: Number(formData.grossWeight),
         grossWeightUnit: formData.grossWeightUnit,
@@ -679,7 +682,21 @@ export const TransportFormScreen: React.FC = () => {
             1. Consignment & Vehicle Details
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
+            <div>
+              <label htmlFor="transport-type" className="block text-xs font-medium text-slate-700 mb-1">Transport Type</label>
+              <select
+                id="transport-type"
+                value={formData.transportType}
+                onChange={event => setFormData({ ...formData, transportType: event.target.value as TransportType })}
+                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              >
+                <option value="Normal">Normal</option>
+                <option value="Delivery">Delivery</option>
+                <option value="Finance">Finance</option>
+              </select>
+            </div>
+
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Vehicle Number *</label>
               <input

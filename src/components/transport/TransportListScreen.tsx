@@ -710,7 +710,7 @@ export const TransportListScreen: React.FC = () => {
                     Unload Date <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Status</th>
+                {/* <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Status</th> */}
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -818,6 +818,15 @@ export const TransportListScreen: React.FC = () => {
                               Bulk
                             </span>
                           )}
+                          {t.transportType && t.transportType !== 'Normal' && (
+                            <span className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide ${
+                              t.transportType === 'Finance'
+                                ? 'border-purple-200 bg-purple-50 text-purple-800'
+                                : 'border-blue-200 bg-blue-50 text-blue-800'
+                            }`}>
+                              {t.transportType}
+                            </span>
+                          )}
                           {t.orderless && (
                             <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-amber-800">
                               Orderless
@@ -889,12 +898,12 @@ export const TransportListScreen: React.FC = () => {
                         {formatTransportListDate(t.unloadDate)}
                       </td>
 
-                      {/* Status */}
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      {/* Status TODO */}
+                      {/* <td className="px-4 py-3 whitespace-nowrap">
                         <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${statusBadge.bg} ${statusBadge.text} ${statusBadge.border}`}>
                           {statusBadge.label}
                         </span>
-                      </td>
+                      </td> */}
 
                       {/* Actions: Vertical Three Dots with Dropdown */}
                       <td className="px-4 py-3 text-right whitespace-nowrap">

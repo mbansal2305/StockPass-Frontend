@@ -997,7 +997,20 @@ export const TransportPaymentsScreen: React.FC = () => {
                     {loadingYear && <div className="w-full">{loadingYear}</div>}
                   </td>
                   <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[107px] z-20 w-[95px] max-w-[95px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
-                    <div className="font-mono font-bold text-slate-900">{transport.billNumber}</div>
+                    <div className="flex min-w-0 items-center gap-1">
+                      {transport.transportType && transport.transportType !== 'Normal' && (
+                        <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide ${
+                          transport.transportType === 'Finance'
+                            ? 'border-purple-200 bg-purple-50 text-purple-800'
+                            : 'border-blue-200 bg-blue-50 text-blue-800'
+                        }`}>
+                          {transport.transportType === 'Finance' ? 'Fin' : 'Del'}
+                        </span>
+                      )}
+                      <div className="min-w-0 truncate font-mono font-bold text-slate-900" title={transport.billNumber}>
+                        {transport.billNumber}
+                      </div>
+                    </div>
                     <div className="mt-1 flex min-w-0 items-start gap-1 overflow-hidden text-[10px] font-semibold text-violet-700" title={`Billing firm: ${party}`}>
                       <Building2 className="h-3 w-3 shrink-0" />
                       <span className="min-w-0 max-w-[13ch] whitespace-normal break-words">{party}</span>
