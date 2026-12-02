@@ -10,7 +10,7 @@ import { DecimalInput } from '../common/DecimalInput';
 import { DateInput } from '../common/DateInput';
 import { parseDateInputValue } from '../../utils/dateInput';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
-import { Building2, Calendar, Check, CheckCheck, ChevronDown, Edit2, FileSpreadsheet, FilterX, Printer, RefreshCw, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Building2, Calendar, Check, CheckCheck, ChevronDown, Edit2, FileSpreadsheet, FilterX, Printer, RefreshCw, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
 import { TransportPaymentBill } from './TransportPaymentBill';
 import { MultiSearchableSelect, SearchableOption } from '../common/SearchableSelect';
 
@@ -878,15 +878,15 @@ export const TransportPaymentsScreen: React.FC = () => {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[2176px] table-fixed text-left text-[11px]">
+        <table className="w-full min-w-[2196px] table-fixed text-left text-[11px]">
           <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase text-slate-500">
             <tr>
               <th className="sticky left-0 top-0 z-40 w-[62px] bg-slate-50 px-1 py-2"></th>
               <th className="sticky left-[62px] top-0 z-40 w-[45px] bg-slate-50 px-2 py-2">Load Date</th>
               <th className="sticky left-[107px] top-0 z-40 w-[95px] bg-slate-50 px-1 py-2">Bill</th>
               <th className="sticky left-[202px] top-0 z-40 w-[80px] bg-slate-50 px-1 py-2">Vehicle</th>
-              <th className="sticky left-[282px] top-0 z-40 w-[90px] bg-slate-50 px-1 py-2">Route</th>
-              <th className="sticky left-[372px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
+              <th className="sticky left-[282px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route</th>
+              <th className="sticky left-[392px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
               <th className="sticky top-0 z-30 w-[90px] bg-slate-50 px-2 py-2 text-right">Rcvd Wt</th>
               <th className="sticky top-0 z-30 w-[168px] bg-slate-50 px-2 py-2">Unload Date</th>
               <th className="sticky top-0 z-30 w-[120px] bg-slate-50 px-2 py-2">Agreed Rent</th>
@@ -1081,11 +1081,14 @@ export const TransportPaymentsScreen: React.FC = () => {
                     <div className="truncate font-mono font-bold text-slate-800" title={transport.vehicleNumber}>{transport.vehicleNumber}</div>
                     <div className="min-w-0 max-w-[14ch] whitespace-normal break-words text-[10px] text-slate-500" title={carrier}>{carrier}</div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[282px] z-20 px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
-                    <div className="truncate text-slate-700" title={from}>{from}</div>
-                    <div className="truncate text-[10px] text-slate-500" title={to}>→ {to}</div>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[282px] z-20 w-[110px] px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                    <div className="flex min-w-0 items-center gap-1 text-slate-700">
+                      <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      <span className="min-w-0 truncate" title={to}>{to}</span>
+                    </div>
+                    <div className="truncate text-[10px] text-slate-500" title={from}>{from}</div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[372px] z-20 w-[50px] pl-1 pr-2 py-2 text-right ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[392px] z-20 w-[50px] pl-1 pr-2 py-2 text-right ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="whitespace-nowrap font-semibold tabular-nums text-slate-800">{grossValue}</div>
                     <div className="text-[9px] font-medium leading-3 text-slate-500">{grossUnit}</div>
                     <div className="break-words text-[9px] font-medium leading-3 text-slate-500" title={commodityName}>

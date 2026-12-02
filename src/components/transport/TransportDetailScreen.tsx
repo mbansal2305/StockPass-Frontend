@@ -4,6 +4,8 @@ import { Transport, TransportStatus } from '../../types';
 import { transportsApi } from '../../api';
 import {
   ArrowLeft,
+  ArrowUpRight,
+  ArrowDownLeft,
   Truck,
   Building2,
   Calendar,
@@ -211,6 +213,16 @@ export const TransportDetailScreen: React.FC = () => {
                 </span>
               )}
               <span className="font-mono text-xl font-bold text-slate-900">{transport.billNumber}</span>
+              <span className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-semibold ${
+                transport.direction === 'inward'
+                  ? 'bg-emerald-100 text-emerald-800'
+                  : 'bg-blue-100 text-blue-800'
+              }`}>
+                {transport.direction === 'inward'
+                  ? <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  : <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />}
+                {transport.direction === 'inward' ? 'Inward' : 'Outward'}
+              </span>
               <span
                 className="inline-flex min-w-0 max-w-full items-center gap-1 truncate text-xs font-sans font-semibold text-violet-700"
                 title={`Billing firm: ${billingFirmName}`}

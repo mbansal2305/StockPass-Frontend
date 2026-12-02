@@ -1,4 +1,4 @@
-import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportItem, TransportRentType, TransportStatus, TransportType, Transporter } from '../types';
+import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportDirection, TransportItem, TransportRentType, TransportStatus, TransportType, Transporter } from '../types';
 import { apiClient } from './client';
 import { transformBackendOrderToFrontend } from './orders';
 import { roundToTwoDecimals } from '../utils/numbers';
@@ -26,6 +26,7 @@ export interface TransportClientOption {
 
 export interface TransportListFilters {
   transporter?: string;
+  direction?: TransportDirection;
   status?: TransportStatus;
   commodity?: string;
   billingFirm?: string;
@@ -35,6 +36,7 @@ export interface TransportListFilters {
 
 export interface TransportListPayload {
   transporter?: (number | null)[];
+  direction?: TransportDirection;
   status?: Lowercase<TransportStatus>;
   commodity?: number[];
   billing_firm?: number[];
@@ -206,6 +208,12 @@ const normalizeTransportType = (value: unknown): TransportType => {
   return 'Normal';
 };
 
+const normalizeDirection = (value: unknown): TransportDirection | undefined => {
+  if (value === undefined || value === null || value === '') return undefined;
+  if (value === 'inward' || value === 'outward') return value;
+  throw new Error(`Invalid transport direction: ${String(value)}`);
+};
+
 const normalizeFlag = (value: unknown): boolean | string => {
   if (typeof value === 'boolean') return value;
   const text = String(value ?? '').trim();
@@ -269,6 +277,7 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     vehicleCount: Number(raw?.vehicle_nos ?? raw?.vehicleNos ?? 0),
     fromClientCount: Number(raw?.from_client_nos ?? raw?.fromClientNos ?? 0),
     billNumber: String(raw?.bill_no ?? raw?.bill_number ?? raw?.billNumber ?? ''),
+    direction: normalizeDirection(raw?.direction),
     billingFirmId: relationId(raw?.billing_firm_id ?? raw?.billingFirmId ?? raw?.billing_firm, lookups.clients),
     billingFirmName: relationName(raw?.billing_firm) ?? raw?.billing_firm_name ?? raw?.billingFirmName ?? undefined,
     commodityId: relationId(raw?.commodity_id ?? raw?.commodityId ?? raw?.commodity, lookups.commodities),
@@ -340,6 +349,7 @@ function toTransportFormData(
   ];
   const scalarFields: Array<[keyof TransportWrite, string]> = [
     ['billNumber', 'bill_no'],
+    ['direction', 'direction'],
     ['grossWeight', 'gross_wt'],
     ['bagNumbers', 'bag_nos'],
     ['bagWeight', 'bag_wt'],
@@ -567,6 +577,7 @@ async function listPaginatedFromEndpoint(
   const pageSize = filters.pageSize || 100;
   const form = new FormData();
   appendValue(form, 'transporter', filters.transporter ? numericId(filters.transporter) : undefined);
+  appendValue(form, 'direction', filters.direction);
   appendValue(form, 'status', filters.status?.toLowerCase());
   appendValue(form, 'commodity', filters.commodity ? numericId(filters.commodity) : undefined);
   appendValue(form, 'billing_firm', filters.billingFirm ? numericId(filters.billingFirm) : undefined);
@@ -692,6 +703,16 @@ function normalizeOrderOptions(
 }
 
 export const transportsApi = {
+  async getInwardBillNumber(): Promise<string> {
+    const response = await apiClient.get<any>('/transports/billno/in');
+    const data = response?.data?.data ?? response?.data ?? response;
+    const billNumber = data?.bill_no;
+    if (typeof billNumber !== 'string' || !billNumber.trim()) {
+      throw new Error('The API did not return an inward bill number');
+    }
+    return billNumber.trim();
+  },
+
   async listBulk(page = 1, pageSize = 10): Promise<BulkTransportListPage> {
     const form = new FormData();
     appendValue(form, 'page', page);
@@ -860,6 +881,7 @@ export const transportsApi = {
     const payload: TransportListPayload = {
       page: filters.page || 1,
       page_size: filters.page_size || 100,
+      ...(filters.direction ? { direction: filters.direction } : {}),
       ...(filters.transporter?.length ? { transporter: filters.transporter } : {}),
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.commodity?.length ? { commodity: filters.commodity } : {}),

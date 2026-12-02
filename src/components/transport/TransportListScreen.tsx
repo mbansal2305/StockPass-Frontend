@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useLayoutEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Broker, Transport, TransportStatus, Transporter } from '../../types';
+import { Broker, Transport, TransportDirection, TransportStatus, Transporter } from '../../types';
 import { PaginatedTransportsResult, transportsApi } from '../../api';
 import { masterApi } from '../../api/master';
 import {
@@ -13,7 +13,8 @@ import {
   Edit2,
   Trash2,
   CheckCircle,
-  ArrowRight,
+  ArrowUpRight,
+  ArrowDownLeft,
   FilterX,
   Calendar,
   Building2,
@@ -109,6 +110,7 @@ export const TransportListScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TransportStatus | 'ALL'>(
     validStatuses.includes(initialStatus) ? initialStatus : 'PENDING'
   );
+  const [directionFilter, setDirectionFilter] = useState<TransportDirection>('outward');
   const [searchTerm, setSearchTerm] = useState('');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
@@ -160,7 +162,11 @@ export const TransportListScreen: React.FC = () => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (shouldIgnoreShortcut(event) || deleteTarget || statusChangeTarget || openActionMenuId || mobileMenuOpen) return;
       const key = event.key.toLowerCase();
-      if (key === 'n') {
+      if (key === 'i' || key === 'o') {
+        event.preventDefault();
+        setDirectionFilter(key === 'i' ? 'inward' : 'outward');
+        setCurrentPageNum(1);
+      } else if (key === 'n') {
         event.preventDefault();
         navigate('transport-form', { returnTo: 'transport' });
       } else if (key === '/') {
@@ -251,6 +257,7 @@ export const TransportListScreen: React.FC = () => {
     setIsLoading(true);
     setLoadError('');
     transportsApi.listPaginated({
+      direction: directionFilter,
       status: activeTab === 'ALL' ? undefined : activeTab.toLowerCase() as Lowercase<TransportStatus>,
       commodity: toNumericIds(commodityFilter),
       transporter: toTransporterIds(transporterFilter),
@@ -278,6 +285,7 @@ export const TransportListScreen: React.FC = () => {
     };
   }, [
     activeTab,
+    directionFilter,
     commodityFilter,
     transporterFilter,
     billingFirmFilter,
@@ -400,6 +408,27 @@ export const TransportListScreen: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-lg shrink-0" role="tablist" aria-label="Transport direction">
+            {(['inward', 'outward'] as TransportDirection[]).map(direction => (
+              <button
+                key={direction}
+                type="button"
+                role="tab"
+                aria-selected={directionFilter === direction}
+                aria-keyshortcuts={direction === 'inward' ? 'I' : 'O'}
+                onClick={() => { setDirectionFilter(direction); setCurrentPageNum(1); }}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer ${
+                  directionFilter === direction
+                    ? direction === 'inward'
+                      ? 'bg-emerald-100 text-emerald-800 shadow-xs'
+                      : 'bg-blue-100 text-blue-800 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {direction === 'inward' ? 'Inward' : 'Outward'}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             aria-expanded={!filtersCollapsed}
@@ -844,9 +873,14 @@ export const TransportListScreen: React.FC = () => {
                             onClick={() => void (t.bulkTransport
                               ? openBulkTransport(t.id, 'bulk-transport-detail')
                               : openTransport(t.id, 'transport-detail'))}
-                            className="hover:text-blue-600 text-left font-bold cursor-pointer"
+                            className="text-left font-bold text-slate-900 cursor-pointer hover:text-blue-600 focus-visible:text-blue-600 focus-visible:outline-none"
                           >
-                            {t.billNumber}
+                            <span
+                              title={`${t.direction ? `${t.direction[0].toUpperCase()}${t.direction.slice(1)}` : 'Unknown'} transport bill`}
+                              className="text-xs font-bold"
+                            >
+                              {t.billNumber}
+                            </span>
                           </button>
                           {t.bulkTransport && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-teal-800">
@@ -882,18 +916,28 @@ export const TransportListScreen: React.FC = () => {
 
                       {/* Route */}
                       <td className="px-4 py-3 max-w-[180px]">
-                        <div className="flex items-center gap-1.5 min-w-0" title={toClient}>
-                          <ArrowRight className="h-3 w-3 shrink-0 text-emerald-700" aria-hidden="true" />
+                        <div
+                          className="flex items-center gap-1.5 min-w-0"
+                          title={t.direction === 'inward' ? fromClient : toClient}
+                        >
+                          {t.direction === 'inward' ? (
+                            <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                          ) : (
+                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                          )}
                           <span className="truncate text-slate-900 font-semibold">
-                            {toClient}
+                            {t.direction === 'inward' ? fromClient : toClient}
                           </span>
                         </div>
-                        <div className="mt-0.5 flex items-center gap-1.5 min-w-0" title={fromClient}>
-                          <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wide text-slate-400">
-                            From
+                        <div
+                          className="mt-0.5 flex items-center gap-1.5 min-w-0"
+                          title={t.direction === 'inward' ? toClient : fromClient}
+                        >
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                            {t.direction === 'inward' ? 'To' : 'From'}
                           </span>
-                          <span className={`truncate text-[10px] text-slate-400 ${t.bulkTransport ? 'font-semibold' : ''}`}>
-                            {fromClient}
+                          <span className={`truncate text-[11px] font-medium text-slate-600 ${t.bulkTransport ? 'font-semibold' : ''}`}>
+                            {t.direction === 'inward' ? toClient : fromClient}
                           </span>
                         </div>
                       </td>

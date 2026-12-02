@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { QuantityUnit, Transport, TransportRentType, TransportStatus, TransportType, TransportItem } from '../../types';
+import { QuantityUnit, Transport, TransportDirection, TransportRentType, TransportStatus, TransportType, TransportItem } from '../../types';
 import { masterApi, TransportClientOption, transportsApi } from '../../api';
 import {
   ArrowLeft,
@@ -90,6 +90,7 @@ export const TransportFormScreen: React.FC = () => {
   // Form State
   const [formData, setFormData] = useState({
     billNumber: '',
+    direction: 'outward' as TransportDirection,
     loadingDate: getTodayDate(),
     billingFirmId: '',
     commodityId: prefillCommodityId || '',
@@ -123,6 +124,10 @@ export const TransportFormScreen: React.FC = () => {
   // Transport Items (Order allocations)
   const [items, setItems] = useState<TransportItem[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [useDummyBillNumber, setUseDummyBillNumber] = useState(false);
+  const [isLoadingBillNumber, setIsLoadingBillNumber] = useState(false);
+  const [billNumberError, setBillNumberError] = useState('');
+  const billNumberRequest = useRef(0);
   const [sourceReceiptFile, setSourceReceiptFile] = useState<File | null>(null);
   const [destinationReceiptFile, setDestinationReceiptFile] = useState<File | null>(null);
   const [billingFirms, setBillingFirms] = useState<TransportClientOption[]>([]);
@@ -243,6 +248,7 @@ export const TransportFormScreen: React.FC = () => {
 
       setFormData({
         billNumber: existingTransport.billNumber,
+        direction: existingTransport.direction || 'outward',
         loadingDate: existingTransport.loadingDate || getTodayDate(),
         billingFirmId: existingTransport.billingFirmId,
         commodityId: existingTransport.commodityId,
@@ -283,6 +289,49 @@ export const TransportFormScreen: React.FC = () => {
       setItems([]);
     }
   }, [existingTransport]);
+
+  useEffect(() => () => {
+    billNumberRequest.current += 1;
+  }, []);
+
+  const handleDirectionChange = (direction: TransportDirection) => {
+    if (direction === formData.direction) return;
+    billNumberRequest.current += 1;
+    setIsLoadingBillNumber(false);
+    setBillNumberError('');
+    setFormData(prev => ({
+      ...prev,
+      direction,
+      billNumber: useDummyBillNumber ? '' : prev.billNumber
+    }));
+    setUseDummyBillNumber(false);
+  };
+
+  const handleDummyBillNumberChange = async (checked: boolean) => {
+    const requestId = ++billNumberRequest.current;
+    setUseDummyBillNumber(checked);
+    setBillNumberError('');
+    setFormData(prev => ({ ...prev, billNumber: '' }));
+    if (!checked) {
+      setIsLoadingBillNumber(false);
+      return;
+    }
+
+    setIsLoadingBillNumber(true);
+    try {
+      const billNumber = await transportsApi.getInwardBillNumber();
+      if (billNumberRequest.current === requestId) {
+        setFormData(prev => ({ ...prev, billNumber }));
+      }
+    } catch (error) {
+      if (billNumberRequest.current === requestId) {
+        setUseDummyBillNumber(false);
+        setBillNumberError(error instanceof Error ? error.message : 'Could not generate inward bill number');
+      }
+    } finally {
+      if (billNumberRequest.current === requestId) setIsLoadingBillNumber(false);
+    }
+  };
 
   // When gross weight changes in normal 1-item mode, sync the single allocated quantity
   const handleGrossWeightChange = (newGross: number) => {
@@ -613,6 +662,7 @@ export const TransportFormScreen: React.FC = () => {
       const transportData = {
         id: existingTransport?.id,
         billNumber: formData.billNumber.trim(),
+        direction: formData.direction,
         loadingDate: formData.loadingDate,
         billingFirmId: formData.billingFirmId,
         commodityId: formData.commodityId,
@@ -680,20 +730,22 @@ export const TransportFormScreen: React.FC = () => {
     <div className="max-w-4xl mx-auto space-y-4">
       {/* Header */}
       <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => navigate(returnPage, { transportId: editingTransportId })}
-          className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-            {existingTransport ? `Edit Transport: ${existingTransport.vehicleNumber}` : 'Record New Transport Consignment'}
-          </h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Truck loading weight, bill details, waybill, and freight payments.
-          </p>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => navigate(returnPage, { transportId: editingTransportId })}
+            className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+              {existingTransport ? `Edit Transport: ${existingTransport.vehicleNumber}` : 'Record New Transport Consignment'}
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Truck loading weight, bill details, waybill, and freight payments.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -708,7 +760,20 @@ export const TransportFormScreen: React.FC = () => {
             1. Consignment & Vehicle Details
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="transport-direction" className="block text-xs font-medium text-slate-700 mb-1">Direction</label>
+              <select
+                id="transport-direction"
+                value={formData.direction}
+                onChange={event => handleDirectionChange(event.target.value as TransportDirection)}
+                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none"
+              >
+                <option value="inward">Inward</option>
+                <option value="outward">Outward</option>
+              </select>
+            </div>
+
             <div>
               <label htmlFor="transport-type" className="block text-xs font-medium text-slate-700 mb-1">Transport Type</label>
               <select
@@ -728,6 +793,21 @@ export const TransportFormScreen: React.FC = () => {
             </div>
 
             <div>
+              <label htmlFor="transport-loading-date" className="block text-xs font-medium text-slate-700 mb-1">Loading Date *</label>
+              <DateInput
+                id="transport-loading-date"
+                value={formData.loadingDate}
+                onChange={loadingDate => setFormData({ ...formData, loadingDate })}
+                required
+              />
+              {errors.loadingDate && (
+                <p className="text-[10px] text-red-600 mt-1">{errors.loadingDate}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
               <label className="block text-xs font-medium text-slate-700 mb-1">Vehicle Number *</label>
               <input
                 type="text"
@@ -746,15 +826,40 @@ export const TransportFormScreen: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Bill Number *</label>
+              <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
+                <label htmlFor="transport-bill-number" className="block text-xs font-medium text-slate-700">Bill Number *</label>
+                {formData.direction === 'inward' && (
+                  <label className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-600 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useDummyBillNumber}
+                      disabled={isLoadingBillNumber}
+                      onChange={event => void handleDummyBillNumberChange(event.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-600 cursor-pointer disabled:cursor-not-allowed"
+                    />
+                    Generate Dummy Number
+                  </label>
+                )}
+              </div>
               <input
+                id="transport-bill-number"
                 type="text"
                 required
+                readOnly={useDummyBillNumber}
                 value={formData.billNumber}
-                onChange={(e) => setFormData({ ...formData, billNumber: e.target.value })}
-                placeholder="Enter bill number"
-                className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 font-mono text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none"
+                onChange={(e) => {
+                  setBillNumberError('');
+                  setFormData({ ...formData, billNumber: e.target.value });
+                }}
+                placeholder={isLoadingBillNumber ? 'Generating bill number...' : 'Enter bill number'}
+                className={`w-full text-xs border rounded-lg px-3 py-2 font-mono text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none ${
+                  errors.billNumber || billNumberError ? 'border-red-400 bg-red-50/30'
+                    : useDummyBillNumber ? 'border-slate-300 bg-slate-50 text-slate-600' : 'border-slate-300'
+                }`}
               />
+              {(billNumberError || errors.billNumber) && (
+                <p className="text-[10px] text-red-600 mt-1" role="alert">{billNumberError || errors.billNumber}</p>
+              )}
             </div>
 
             <div>
@@ -777,18 +882,6 @@ export const TransportFormScreen: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label htmlFor="transport-loading-date" className="block text-xs font-medium text-slate-700 mb-1">Loading Date *</label>
-              <DateInput
-                id="transport-loading-date"
-                value={formData.loadingDate}
-                onChange={loadingDate => setFormData({ ...formData, loadingDate })}
-                required
-              />
-              {errors.loadingDate && (
-                <p className="text-[10px] text-red-600 mt-1">{errors.loadingDate}</p>
-              )}
-            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
@@ -1253,7 +1346,8 @@ export const TransportFormScreen: React.FC = () => {
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-2 px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+            disabled={isLoadingBillNumber}
+            className="inline-flex items-center gap-2 px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-3.5 h-3.5" />
             {existingTransport ? 'Save Changes' : 'Save Transport Consignment'}
