@@ -10,8 +10,8 @@ interface StatusStepperProps {
 
 const STAGES: { key: TransportStatus; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { key: 'PENDING', label: '1. Pending / Loading', icon: Clock },
-  { key: 'DELIVERY', label: '2. In Delivery', icon: Truck },
-  { key: 'FINANCE', label: '3. Finance Audit', icon: Calculator },
+  { key: 'DELIVERY', label: '2. Delivery', icon: Truck },
+  { key: 'FINANCE', label: '3. Finance', icon: Calculator },
   { key: 'PAID', label: '4. Settled & Paid', icon: CheckCircle2 }
 ];
 

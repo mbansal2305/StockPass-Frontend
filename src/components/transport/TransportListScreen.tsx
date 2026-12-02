@@ -78,6 +78,12 @@ const shiftDateByMonths = (date: Date, months: number): Date => {
 const formatTransportListDate = (date: string | null | undefined): string =>
   formatDate(date).replace(/ (\d{4})$/, (_, year: string) => `'${year.slice(-2)}`);
 
+const quantityToQuintals = (quantity: number, unit: Transport['grossWeightUnit']): number => {
+  if (unit === 'mt') return quantity * 10;
+  if (unit === 'kg') return quantity / 100;
+  return quantity;
+};
+
 export const TransportListScreen: React.FC = () => {
   const {
     currentUser,
@@ -769,6 +775,13 @@ export const TransportListScreen: React.FC = () => {
                   const bhartiKg = t.bagNumbers
                     ? (grossWeightKg - bagTareKg) / t.bagNumbers
                     : null;
+                  const receivedWeight = Number(t.receivedWeight) || 0;
+                  const hasReceivedWeight = receivedWeight > 0;
+                  const receivedWeightDiffQtl = quantityToQuintals(
+                    receivedWeight - (Number(t.grossWeight) || 0),
+                    t.grossWeightUnit
+                  );
+                  const roundedReceivedWeightDiffQtl = Number(receivedWeightDiffQtl.toFixed(2));
 
                   // Color row background & left border by status
                   const rowBgClass =
@@ -890,7 +903,12 @@ export const TransportListScreen: React.FC = () => {
 
                       {/* Received Weight */}
                       <td className="px-4 py-3 text-right tabular-nums text-slate-700">
-                        {t.receivedWeight ? formatQuantityWithUnit(t.receivedWeight, t.grossWeightUnit) : '-'}
+                        {hasReceivedWeight ? formatQuantityWithUnit(receivedWeight, t.grossWeightUnit) : '-'}
+                        {hasReceivedWeight && (
+                          <div className={`mt-1 whitespace-nowrap text-[10px] ${Math.abs(receivedWeightDiffQtl) < 1 ? 'text-emerald-700' : 'text-red-600'}`}>
+                            Diff: {roundedReceivedWeightDiffQtl > 0 ? '+' : ''}{roundedReceivedWeightDiffQtl === 0 ? '0' : roundedReceivedWeightDiffQtl.toFixed(2)} Qtl
+                          </div>
+                        )}
                       </td>
 
                       {/* Unload Date */}

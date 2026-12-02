@@ -134,11 +134,11 @@ export function getClientFlagBadge(flag: string): { label: string; bg: string; t
 export function getTransportStatusBadge(status: string): { label: string; bg: string; text: string; border: string } {
   switch (status) {
     case 'PENDING':
-      return { label: 'Loading / Pending', bg: 'bg-amber-50', text: 'text-amber-800', border: 'border-amber-200' };
+      return { label: 'Pending / Loading', bg: 'bg-amber-50', text: 'text-amber-800', border: 'border-amber-200' };
     case 'DELIVERY':
-      return { label: 'In Transit / Delivery', bg: 'bg-sky-50', text: 'text-sky-800', border: 'border-sky-200' };
+      return { label: 'Delivery', bg: 'bg-sky-50', text: 'text-sky-800', border: 'border-sky-200' };
     case 'FINANCE':
-      return { label: 'Unloaded / Finance Audit', bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' };
+      return { label: 'Finance', bg: 'bg-purple-50', text: 'text-purple-800', border: 'border-purple-200' };
     case 'PAID':
       return { label: 'Settled & Paid', bg: 'bg-emerald-50', text: 'text-emerald-800', border: 'border-emerald-200' };
     case 'REJECTED':

@@ -188,8 +188,8 @@ export const BulkTransportDetailScreen: React.FC = () => {
             >
               <option value="DRAFT">Draft</option>
               <option value="PENDING">Pending / Loading</option>
-              <option value="DELIVERY">In Delivery</option>
-              <option value="FINANCE">Finance Audit (Unloaded)</option>
+              <option value="DELIVERY">Delivery</option>
+              <option value="FINANCE">Finance</option>
               <option value="PAID">Settled &amp; Paid</option>
             </select>
           </div>

@@ -12,8 +12,8 @@ const dateRanges: { value: DashboardTimeRange; label: string }[] = [
 
 const transportStages = [
   { status: 'PENDING', label: 'Pending / Loading', color: 'bg-amber-500' },
-  { status: 'DELIVERY', label: 'In Transit / Delivery', color: 'bg-sky-600' },
-  { status: 'FINANCE', label: 'Finance Audit', color: 'bg-purple-600' },
+  { status: 'DELIVERY', label: 'Delivery', color: 'bg-sky-600' },
+  { status: 'FINANCE', label: 'Finance', color: 'bg-purple-600' },
   { status: 'PAID', label: 'Settled & Paid', color: 'bg-emerald-600' }
 ];
 
