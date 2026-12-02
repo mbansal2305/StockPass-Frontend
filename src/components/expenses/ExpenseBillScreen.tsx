@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Plus, Printer, ReceiptText, Trash2, X } from 'lucide-react';
 import { masterApi, SelectionClient, SelectionFirm } from '../../api/master';
 import { transportsApi } from '../../api/transports';
@@ -697,14 +698,17 @@ export const ExpenseBillScreen: React.FC = () => {
 
       </form>
       {showPreview && (
-        <ExpenseBillPreview
-          bill={bill}
-          firms={firms}
-          clients={clients}
-          transporters={transporters}
-          commodities={commodities}
-          onClose={() => setShowPreview(false)}
-        />
+        createPortal(
+          <ExpenseBillPreview
+            bill={bill}
+            firms={firms}
+            clients={clients}
+            transporters={transporters}
+            commodities={commodities}
+            onClose={() => setShowPreview(false)}
+          />,
+          document.body
+        )
       )}
     </div>
   );

@@ -33,6 +33,7 @@ interface SearchableSelectProps {
   selectOnTab?: boolean;
   wrapOptions?: boolean;
   portalOptions?: boolean;
+  allowCustomValue?: boolean;
 }
 
 export const SearchableSelect: React.FC<SearchableSelectProps> = ({
@@ -44,7 +45,8 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   highlightFirstMatch = false,
   selectOnTab = false,
   wrapOptions = false,
-  portalOptions = false
+  portalOptions = false,
+  allowCustomValue = false
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -162,7 +164,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         aria-expanded={isOpen}
         aria-controls={`${id}-options`}
         autoComplete="off"
-        value={isOpen ? query : selectedOption?.label || ''}
+        value={isOpen ? query : allowCustomValue ? value : selectedOption?.label || ''}
         onFocus={() => {
           setQuery('');
           setIsOpen(true);
@@ -179,6 +181,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
         }}
         onChange={(event) => {
           setQuery(event.target.value);
+          if (allowCustomValue) onChange(event.target.value);
           setActiveIndex(highlightFirstMatch || selectOnTab ? 0 : -1);
           setIsOpen(true);
         }}

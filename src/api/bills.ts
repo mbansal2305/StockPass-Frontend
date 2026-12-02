@@ -1,5 +1,20 @@
 import { apiClient } from './client';
 
+export interface BillHisaabOrder {
+  id: string | number | null;
+  order_no: string | null;
+  type: string | null;
+  is_dummy: boolean | null;
+  expiry_date: string | null;
+  quantity: string | number | null;
+  quantity_unit: string | null;
+  quantity_fulfilled: string | number | null;
+  rate: string | number | null;
+  from_client: string | null;
+  to_client: string | null;
+  commodity: string | null;
+}
+
 export interface BillHisaabSearchResult {
   from_client: string | null;
   to_client: string | null;
@@ -10,7 +25,17 @@ export interface BillHisaabSearchResult {
   billing_firm: string;
   rent: number | string;
   rent_type: string;
+  orders: BillHisaabOrder[];
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  Boolean(value && typeof value === 'object' && !Array.isArray(value));
+
+const orderText = (value: unknown): string | null =>
+  value == null ? null : String(value);
+
+const orderValue = (value: unknown): string | number | null =>
+  typeof value === 'string' || typeof value === 'number' ? value : null;
 
 export const billsApi = {
   async search(billingFirmId: string, billNumber: string): Promise<BillHisaabSearchResult> {
@@ -35,7 +60,23 @@ export const billsApi = {
       bill_no: String(result.bill_no ?? ''),
       billing_firm: String(result.billing_firm ?? ''),
       rent: result.rent ?? 0,
-      rent_type: String(result.rent_type ?? '')
+      rent_type: String(result.rent_type ?? ''),
+      orders: Array.isArray(result.orders)
+        ? result.orders.filter(isRecord).map((order: Record<string, unknown>) => ({
+            id: orderValue(order.id),
+            order_no: orderText(order.order_no),
+            type: orderText(order.type),
+            is_dummy: typeof order.is_dummy === 'boolean' ? order.is_dummy : null,
+            expiry_date: orderText(order.expiry_date),
+            quantity: orderValue(order.quantity),
+            quantity_unit: orderText(order.quantity_unit),
+            quantity_fulfilled: orderValue(order.quantity_fulfilled),
+            rate: orderValue(order.rate),
+            from_client: orderText(order.from_client),
+            to_client: orderText(order.to_client),
+            commodity: orderText(order.commodity)
+          }))
+        : []
     };
   }
 };

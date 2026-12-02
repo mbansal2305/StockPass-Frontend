@@ -1,17 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Calculator, Printer, Search, X } from 'lucide-react';
-import { billsApi, BillHisaabSearchResult } from '../../api/bills';
+import { createPortal } from 'react-dom';
+import { Building2, Calculator, ChevronDown, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { billsApi, BillHisaabOrder, BillHisaabSearchResult } from '../../api/bills';
 import { masterApi, SelectionFirm } from '../../api/master';
+import { Broker } from '../../types';
 import { useApp } from '../../context/AppContext';
 import { SearchableOption, SearchableSelect } from '../common/SearchableSelect';
 import { DateInput } from '../common/DateInput';
 import { handleFormEnterKeyDown } from '../common/formKeyboard';
+import { formatQuantityWithUnit } from '../../utils/formatters';
 
 interface Deduction {
   id: string;
   label: string;
   amount: string;
   rate?: string;
+  custom?: boolean;
 }
 
 interface BillHisaabForm {
@@ -25,6 +29,7 @@ interface BillHisaabForm {
   weight: string;
   weightUnit: string;
   rate: string;
+  orders: BillHisaabOrder[];
   deductions: Deduction[];
   extra: string;
   advanceDate: string;
@@ -41,6 +46,7 @@ const deductionFields = [
   { id: 'gst-claim', label: 'GST Claim' },
   { id: 'dalali', label: 'Dalali', hasRate: true },
   { id: 'tds', label: 'TDS' },
+  { id: 'rtgs', label: 'RTGS' },
   { id: 'round-off', label: 'Round Off' }
 ];
 
@@ -79,12 +85,14 @@ const DecimalField: React.FC<{
   value: string;
   onChange: (value: string) => void;
   className?: string;
-}> = ({ label, value, onChange, className = '' }) => (
+  selectOnFocus?: boolean;
+}> = ({ label, value, onChange, className = '', selectOnFocus = false }) => (
   <input
     type="text"
     inputMode="decimal"
     aria-label={label}
     value={value}
+    onFocus={event => { if (selectOnFocus) event.currentTarget.select(); }}
     onChange={event => {
       const next = event.target.value;
       if (/^-?\d*(?:\.\d*)?$/.test(next)) onChange(next);
@@ -160,7 +168,7 @@ const BillHisaabPreview: React.FC<{
           <h1 className="text-center text-xl font-bold">{form.firmName}</h1>
         </header>
 
-        <table className="w-full border-collapse text-sm">
+        <table className="bill-hisaab-table w-full border-collapse">
           <tbody>
             <InfoRow label="Party Name" value={form.partyName} />
             <InfoRow label="Firm Name" value={form.firmName} />
@@ -230,12 +238,14 @@ const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) =
 export const BillHisaabScreen: React.FC = () => {
   const { showToast } = useApp();
   const [firms, setFirms] = useState<SelectionFirm[]>([]);
+  const [brokers, setBrokers] = useState<Broker[]>([]);
   const [firmId, setFirmId] = useState('');
   const [billNumber, setBillNumber] = useState('');
   const [form, setForm] = useState<BillHisaabForm | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
   const detailFormRef = useRef<HTMLFormElement>(null);
+  const customDeductionIdRef = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -244,12 +254,23 @@ export const BillHisaabScreen: React.FC = () => {
       .catch(error => {
         if (!cancelled) showToast(`Failed to load firms: ${error instanceof Error ? error.message : 'Unknown error'}`, 'error');
       });
+    masterApi.selectBrokers()
+      .then(options => { if (!cancelled) setBrokers(options); })
+      .catch(() => { /* Broker name can still be typed manually */ });
     return () => { cancelled = true; };
   }, []);
 
   const firmOptions: SearchableOption[] = useMemo(
     () => firms.map(firm => ({ id: firm.id, label: firm.name })),
     [firms]
+  );
+  const brokerOptions: SearchableOption[] = useMemo(
+    () => brokers.map(broker => ({
+      id: broker.name,
+      label: broker.name,
+      searchText: broker.city
+    })),
+    [brokers]
   );
   const selectedFirm = firms.find(firm => firm.id === firmId);
 
@@ -280,6 +301,7 @@ export const BillHisaabScreen: React.FC = () => {
         weight: String(result.gross_wt ?? ''),
         weightUnit: result.gross_wt_unit || '',
         rate: String(result.rent ?? ''),
+        orders: result.orders,
         deductions: makeInitialDeductions(),
         extra: '',
         advanceDate: '',
@@ -302,11 +324,32 @@ export const BillHisaabScreen: React.FC = () => {
   const updateForm = <K extends keyof BillHisaabForm>(key: K, value: BillHisaabForm[K]) => {
     setForm(current => current ? { ...current, [key]: value } : current);
   };
-  const updateDeduction = (id: string, key: 'rate' | 'amount', value: string) => {
+  const updateDeduction = (id: string, key: 'label' | 'rate' | 'amount', value: string) => {
     setForm(current => current ? {
       ...current,
       deductions: current.deductions.map(item => item.id === id ? { ...item, [key]: value } : item)
     } : current);
+  };
+  const addDeduction = () => {
+    const id = `custom-${customDeductionIdRef.current++}`;
+    setForm(current => {
+      if (!current) return current;
+      const roundOffIndex = current.deductions.findIndex(item => item.id === 'round-off');
+      const deductions = [...current.deductions];
+      deductions.splice(roundOffIndex === -1 ? deductions.length : roundOffIndex, 0, {
+        id,
+        label: 'New Deduction',
+        amount: '',
+        rate: '',
+        custom: true
+      });
+      return { ...current, deductions };
+    });
+  };
+  const removeDeduction = (id: string) => {
+    setForm(current => current
+      ? { ...current, deductions: current.deductions.filter(item => item.id !== id) }
+      : current);
   };
   const totals = form ? getBillTotals(form) : null;
 
@@ -345,6 +388,74 @@ export const BillHisaabScreen: React.FC = () => {
         </form>
       </section>
 
+      {form && form.orders.length > 0 && (
+        <details className="group rounded-xl border border-slate-200 bg-white shadow-sm">
+          <summary className="cursor-pointer list-none rounded-xl px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-900 hover:bg-slate-50 sm:px-6 [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center justify-between gap-3">
+              <span>Related Orders ({form.orders.length})</span>
+              <span className="flex items-center gap-2">
+                <span className="text-[10px] font-medium normal-case tracking-normal text-slate-500">Reference only</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </span>
+            </span>
+          </summary>
+          <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto border-t border-slate-200">
+            {form.orders.map((order, index) => {
+              const billingFirm = order.type === 'sales_order'
+                ? order.from_client
+                : order.type === 'purchase_order' ? order.to_client : null;
+              const remaining = order.quantity == null
+                ? null
+                : Number(order.quantity) - Number(order.quantity_fulfilled ?? 0);
+              return (
+              <article key={order.id ?? order.order_no ?? index} className="p-3.5 text-xs">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className={order.type === 'sales_order' && order.is_dummy
+                        ? 'font-mono font-bold text-slate-400'
+                        : `inline-flex rounded px-2 py-1 font-mono font-bold ${
+                          order.type === 'sales_order' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                        }`
+                      }>
+                        {order.order_no || 'Order'}
+                      </span>
+                      {billingFirm && (
+                        <span className="flex min-w-0 max-w-full items-center gap-1 truncate text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
+                          <Building2 className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{billingFirm}</span>
+                        </span>
+                      )}
+                      {order.is_dummy && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">Dummy</span>}
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-slate-500">
+                      <span>{order.from_client || '-'}</span>
+                      <span aria-hidden="true">→</span>
+                      <span>{order.to_client || '-'}</span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                      {order.commodity && <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">{order.commodity}</span>}
+                      {order.quantity != null && <span className="font-semibold text-blue-700">{order.quantity} {order.quantity_unit || ''}</span>}
+                      {order.rate != null && <span className="font-medium text-slate-700">Rate {order.rate}</span>}
+                      {order.expiry_date && <span className="text-slate-500">Expires {order.expiry_date}</span>}
+                    </div>
+                  </div>
+                  {remaining !== null && Number.isFinite(remaining) && (
+                    <div className="shrink-0 text-right">
+                      <div className={`font-bold tabular-nums ${remaining <= 0 ? 'text-emerald-700' : 'text-amber-700'}`}>
+                        {formatQuantityWithUnit(remaining, order.quantity_unit || undefined)}
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-slate-500">Remaining</div>
+                    </div>
+                  )}
+                </div>
+              </article>
+              );
+            })}
+          </div>
+        </details>
+      )}
+
       {form && totals && (
         <form ref={detailFormRef} onKeyDown={handleFormEnterKeyDown} onSubmit={event => event.preventDefault()}>
         <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
@@ -356,7 +467,21 @@ export const BillHisaabScreen: React.FC = () => {
           <div className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
             <ReadOnlyValue label="Party Name" value={form.partyName} />
             <ReadOnlyValue label="Firm Name" value={form.firmName} />
-            <EditableText label="Broker Name" value={form.brokerName} onChange={value => updateForm('brokerName', value)} />
+            <div>
+              <label htmlFor="hisaab-broker" className="text-sm font-semibold text-slate-700">Broker Name</label>
+              <div className="mt-1.5">
+                <SearchableSelect
+                  id="hisaab-broker"
+                  value={form.brokerName}
+                  options={brokerOptions}
+                  placeholder="Select or type broker name"
+                  onChange={value => updateForm('brokerName', value)}
+                  highlightFirstMatch
+                  selectOnTab
+                  allowCustomValue
+                />
+              </div>
+            </div>
             <ReadOnlyValue label="Vehicle No." value={form.vehicleNumber} />
             <ReadOnlyValue label="Bill No." value={form.billNumber} />
             <EditableDate id="hisaab-bill-date" label="Bill Date" value={form.billDate} onChange={value => updateForm('billDate', value)} />
@@ -372,14 +497,16 @@ export const BillHisaabScreen: React.FC = () => {
               </tr></thead>
               <tbody><tr>
                 <td className="border border-slate-300 p-1.5"><DecimalField label="Weight" value={form.weight} onChange={value => updateForm('weight', value)} /></td>
-                <td className="border border-slate-300 p-1.5"><DecimalField label="Rate" value={form.rate} onChange={value => updateForm('rate', value)} className="text-right" /></td>
+                <td className="border border-slate-300 p-1.5"><DecimalField label="Rate" value={form.rate} onChange={value => updateForm('rate', value)} className="text-right" selectOnFocus /></td>
                 <td className="border border-slate-300 px-3 py-2 text-right font-semibold">{displayNumber(totals.amount)}</td>
               </tr></tbody>
             </table>
           </div>
 
           <div className="mt-6">
-            <h3 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-700">Deductions</h3>
+            <div className="mb-3">
+              <h3 className="text-sm font-bold uppercase tracking-wide text-slate-700">Deductions</h3>
+            </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[480px] border-collapse text-sm">
                 <thead><tr className="bg-slate-50">
@@ -389,13 +516,33 @@ export const BillHisaabScreen: React.FC = () => {
                 </tr></thead>
                 <tbody>
                   {form.deductions.map(item => (
-                    <tr key={item.id}>
-                      <th className="border border-slate-300 px-3 py-2 text-left font-medium">{item.label}</th>
-                      <td className="border border-slate-300 p-1.5">
-                        {item.rate !== undefined && <DecimalField label={`${item.label} rate`} value={item.rate} onChange={value => updateDeduction(item.id, 'rate', value)} className="text-right" />}
-                      </td>
-                      <td className="border border-slate-300 p-1.5"><DecimalField label={`${item.label} amount`} value={item.amount} onChange={value => updateDeduction(item.id, 'amount', value)} className="text-right" /></td>
-                    </tr>
+                    <React.Fragment key={item.id}>
+                      {item.id === 'round-off' && (
+                        <tr>
+                          <td colSpan={3} className="border border-slate-300 px-3 py-2">
+                            <button type="button" onClick={addDeduction} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                              <Plus className="h-4 w-4" /> Add deduction
+                            </button>
+                          </td>
+                        </tr>
+                      )}
+                      <tr>
+                        <th className="border border-slate-300 px-3 py-2 text-left font-medium">
+                          {item.custom ? (
+                            <div className="flex items-center gap-2">
+                              <input type="text" aria-label="Custom deduction name" value={item.label} onFocus={event => event.currentTarget.select()} onChange={event => updateDeduction(item.id, 'label', event.target.value)} className={`${decimalInputClass} min-w-0`} />
+                              <button type="button" aria-label={`Remove ${item.label} deduction`} onClick={() => removeDeduction(item.id)} className="rounded p-1 text-slate-500 hover:bg-red-50 hover:text-red-600">
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ) : item.label}
+                        </th>
+                        <td className="border border-slate-300 p-1.5">
+                          {item.rate !== undefined && <DecimalField label={`${item.label} rate`} value={item.rate} onChange={value => updateDeduction(item.id, 'rate', value)} className="text-right" />}
+                        </td>
+                        <td className="border border-slate-300 p-1.5"><DecimalField label={`${item.label} amount`} value={item.amount} onChange={value => updateDeduction(item.id, 'amount', value)} className="text-right" /></td>
+                      </tr>
+                    </React.Fragment>
                   ))}
                   <tr className="bg-slate-50 font-bold">
                     <th colSpan={2} className="border border-slate-300 px-3 py-2 text-left">Total Deductions</th>
@@ -425,7 +572,10 @@ export const BillHisaabScreen: React.FC = () => {
       )}
 
       {showPreview && form && (
-        <BillHisaabPreview form={form} logo={selectedFirm?.profilePicture} onClose={() => setShowPreview(false)} />
+        createPortal(
+          <BillHisaabPreview form={form} logo={selectedFirm?.profilePicture} onClose={() => setShowPreview(false)} />,
+          document.body
+        )
       )}
     </div>
   );

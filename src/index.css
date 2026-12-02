@@ -28,6 +28,24 @@
   background: #94a3b8;
 }
 
+.bill-hisaab-table {
+  font-size: 12px;
+  line-height: 1.25;
+  flex: 1;
+  min-height: 0;
+}
+
+.bill-hisaab-paper {
+  display: flex;
+  flex-direction: column;
+  aspect-ratio: 210 / 297;
+}
+
+.bill-hisaab-table th,
+.bill-hisaab-table td {
+  padding: 4px 8px;
+}
+
 @media print {
   @page {
     size: A4 portrait;
@@ -41,11 +59,19 @@
 
   @page bill-hisaab {
     size: A4 portrait;
-    margin: 8mm;
+    margin: 5mm;
   }
 
   body * {
     visibility: hidden !important;
+  }
+
+  body:has(> .bill-hisaab-print-root) > *:not(.bill-hisaab-print-root) {
+    display: none !important;
+  }
+
+  body:has(> .expense-bill-print-root) > *:not(.expense-bill-print-root) {
+    display: none !important;
   }
 
   .payment-bill-print-root,
@@ -79,6 +105,7 @@
   }
 
   .expense-bill-print-root {
+    display: block !important;
     position: absolute !important;
     inset: 0 !important;
     width: 100% !important;
@@ -98,6 +125,7 @@
   }
 
   .bill-hisaab-print-root {
+    display: block !important;
     position: absolute !important;
     inset: 0 !important;
     width: 100% !important;
@@ -114,6 +142,23 @@
     border: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
+    height: 280mm !important;
+    aspect-ratio: auto;
+    break-inside: avoid;
+  }
+
+  .bill-hisaab-table {
+    font-size: 9px;
+    line-height: 1;
+  }
+
+  .bill-hisaab-table th,
+  .bill-hisaab-table td {
+    padding: 0.5mm 1.5mm !important;
+  }
+
+  .bill-hisaab-table tr {
+    break-inside: avoid;
   }
 
   .order-print-root {
