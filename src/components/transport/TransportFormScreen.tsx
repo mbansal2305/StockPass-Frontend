@@ -23,6 +23,11 @@ const isFlagEnabled = (value: boolean | string | undefined): boolean => {
   return Boolean(normalized && !['false', '0', 'no'].includes(normalized));
 };
 
+const getTransportTypeStatus = (transportType: TransportType): TransportStatus => {
+  if (transportType === 'Normal') return 'PAID';
+  return transportType === 'Finance' ? 'FINANCE' : 'DELIVERY';
+};
+
 const getWeightUnitLabel = (unit: QuantityUnit): string => {
   if (unit === 'quintal') return 'Quintal';
   if (unit === 'kg') return 'Kilogram (KG)';
@@ -215,6 +220,14 @@ export const TransportFormScreen: React.FC = () => {
 
   useEffect(() => {
     if (existingTransport) {
+      const transportType = existingTransport.transportType || 'Normal';
+      const terminalStatus = getTransportTypeStatus(transportType);
+      const status = existingTransport.status === 'DRAFT'
+        || existingTransport.status === 'PENDING'
+        || existingTransport.status === terminalStatus
+        ? existingTransport.status
+        : 'PENDING';
+
       setFormData({
         billNumber: existingTransport.billNumber,
         loadingDate: existingTransport.loadingDate || getTodayDate(),
@@ -223,7 +236,7 @@ export const TransportFormScreen: React.FC = () => {
         fromClientId: existingTransport.fromClientId,
         toClientId: existingTransport.toClientId,
         vehicleNumber: existingTransport.vehicleNumber,
-        transportType: existingTransport.transportType || 'Normal',
+        transportType,
         transporterId: existingTransport.transporterId || '',
         grossWeight: existingTransport.grossWeight,
         grossWeightUnit: existingTransport.grossWeightUnit || 'quintal',
@@ -243,7 +256,7 @@ export const TransportFormScreen: React.FC = () => {
         receivedWeight: existingTransport.receivedWeight || 0,
         sourceWeightReceipt: existingTransport.sourceWeightReceipt || '',
         destinationWeightReceipt: existingTransport.destinationWeightReceipt || '',
-        status: existingTransport.status,
+        status,
         notes: existingTransport.notes || ''
       });
       setItems(existingTransport.items);
@@ -688,7 +701,11 @@ export const TransportFormScreen: React.FC = () => {
               <select
                 id="transport-type"
                 value={formData.transportType}
-                onChange={event => setFormData({ ...formData, transportType: event.target.value as TransportType })}
+                onChange={event => setFormData({
+                  ...formData,
+                  transportType: event.target.value as TransportType,
+                  status: 'PENDING'
+                })}
                 className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none"
               >
                 <option value="Normal">Normal</option>
@@ -1112,11 +1129,16 @@ export const TransportFormScreen: React.FC = () => {
                 onChange={(e) => setFormData({ ...formData, status: e.target.value as TransportStatus })}
                 className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none bg-white font-medium"
               >
-                <option value="PENDING">1. Pending / Loading</option>
-                <option value="DELIVERY">2. In Delivery</option>
-                <option value="FINANCE">3. Finance Audit (Unloaded)</option>
-                <option value="PAID">4. Settled & Paid</option>
-                <option value="REJECTED">5. Rejected</option>
+                <option value="DRAFT">Draft</option>
+                <option value="PENDING">Pending</option>
+                {formData.transportType === 'Normal' && <option value="REJECTED">Rejected</option>}
+                <option value={getTransportTypeStatus(formData.transportType)}>
+                  {formData.transportType === 'Normal'
+                    ? 'Paid'
+                    : formData.transportType === 'Finance'
+                      ? 'Finance'
+                      : 'Delivery'}
+                </option>
               </select>
             </div>
 

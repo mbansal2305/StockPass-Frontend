@@ -293,11 +293,23 @@ export const TransportDetailScreen: React.FC = () => {
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
             >
               <option value="DRAFT">Draft</option>
-              <option value="PENDING">Pending / Loading</option>
-              <option value="DELIVERY">In Delivery</option>
-              <option value="FINANCE">Finance Audit (Unloaded)</option>
-              <option value="PAID">Settled & Paid</option>
-              <option value="REJECTED">Rejected</option>
+              <option value="PENDING">Pending</option>
+              {transport.transportType === 'Normal' && <option value="REJECTED">Rejected</option>}
+              <option
+                value={
+                  transport.transportType === 'Finance'
+                    ? 'FINANCE'
+                    : transport.transportType === 'Delivery'
+                      ? 'DELIVERY'
+                      : 'PAID'
+                }
+              >
+                {transport.transportType === 'Finance'
+                  ? 'Finance'
+                  : transport.transportType === 'Delivery'
+                    ? 'Delivery'
+                    : 'Paid'}
+              </option>
             </select>
           </div>
         </div>
