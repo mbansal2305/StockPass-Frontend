@@ -295,7 +295,7 @@ export const BillHisaabScreen: React.FC = () => {
         firmName: result.billing_firm || selectedFirm?.name || '',
         vehicleNumber: result.vehicle_no ?? '',
         billNumber: result.bill_no || billNumber.trim(),
-        billDate: today(),
+        billDate: result.bill_date || today(),
         brokerName: '',
         billType: '',
         weight: String(result.gross_wt ?? ''),
@@ -484,7 +484,7 @@ export const BillHisaabScreen: React.FC = () => {
             </div>
             <ReadOnlyValue label="Vehicle No." value={form.vehicleNumber} />
             <ReadOnlyValue label="Bill No." value={form.billNumber} />
-            <EditableDate id="hisaab-bill-date" label="Bill Date" value={form.billDate} onChange={value => updateForm('billDate', value)} />
+            <EditableDate id="hisaab-bill-date" label="Bill Date (Loading Date)" value={form.billDate} onChange={value => updateForm('billDate', value)} />
             <EditableText label="Type" value={form.billType} onChange={value => updateForm('billType', value)} />
           </div>
 

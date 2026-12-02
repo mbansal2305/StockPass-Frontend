@@ -136,25 +136,29 @@
   }
 
   .bill-hisaab-paper {
+    display: block !important;
     width: 100% !important;
     max-width: none !important;
     margin: 0 !important;
     border: 0 !important;
     padding: 0 !important;
     box-shadow: none !important;
-    height: 280mm !important;
+    height: auto !important;
     aspect-ratio: auto;
     break-inside: avoid;
   }
 
   .bill-hisaab-table {
-    font-size: 9px;
-    line-height: 1;
+    display: table;
+    height: auto !important;
+    font-size: 10pt;
+    line-height: 1.2;
+    flex: none;
   }
 
   .bill-hisaab-table th,
   .bill-hisaab-table td {
-    padding: 0.5mm 1.5mm !important;
+    padding: 1.2mm 2mm !important;
   }
 
   .bill-hisaab-table tr {

@@ -22,6 +22,7 @@ export interface BillHisaabSearchResult {
   gross_wt: number | string;
   gross_wt_unit: string;
   bill_no: string;
+  bill_date: string | null;
   billing_firm: string;
   rent: number | string;
   rent_type: string;
@@ -58,6 +59,7 @@ export const billsApi = {
       gross_wt: result.gross_wt ?? 0,
       gross_wt_unit: String(result.gross_wt_unit ?? ''),
       bill_no: String(result.bill_no ?? ''),
+      bill_date: result.bill_date == null ? null : String(result.bill_date),
       billing_firm: String(result.billing_firm ?? ''),
       rent: result.rent ?? 0,
       rent_type: String(result.rent_type ?? ''),
