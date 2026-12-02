@@ -9,7 +9,6 @@ import {
   Edit,
   Building,
   User,
-  ExternalLink,
   Clock,
   ShieldCheck,
   Loader2,
@@ -360,7 +359,9 @@ export const OrderDetailScreen: React.FC = () => {
                 {formatDate(order.expiryDate)}
               </div>
               <div className="text-[11px]">
-                {daysMeta.isExpired ? (
+                {order.status === 'COMPLETED' ? (
+                  <span className="text-emerald-700 font-medium">Completed</span>
+                ) : daysMeta.isExpired ? (
                   <span className="text-red-600 font-medium">Expired</span>
                 ) : (
                   <span className="text-amber-700 font-medium">{daysMeta.days} days remaining</span>
@@ -430,13 +431,12 @@ export const OrderDetailScreen: React.FC = () => {
                 <th className="px-2 py-2 pr-4 text-right">Order Entry ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
                 <th className="px-2 py-2 pl-4">Unload Date</th>
                 <th className="px-2 py-2">Status</th>
-                <th className="px-2 py-2 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {relatedTransports.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-slate-500">
+                  <td colSpan={8} className="py-8 text-center text-slate-500">
                     No transport entries have been allocated to this order yet.
                   </td>
                 </tr>
@@ -446,7 +446,23 @@ export const OrderDetailScreen: React.FC = () => {
                   const transporterName = t.transporterName || 'Direct Transport';
 
                   return (
-                    <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
+                    <tr
+                      key={t.id}
+                      tabIndex={0}
+                      aria-label={`View transport consignment ${t.billNumber || t.id}`}
+                      aria-busy={loadingTransportId === t.id}
+                      onClick={() => {
+                        if (loadingTransportId !== t.id) void handleViewTransport(t.id, t.isBulk);
+                      }}
+                      onKeyDown={event => {
+                        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                        event.preventDefault();
+                        if (loadingTransportId !== t.id) void handleViewTransport(t.id, t.isBulk);
+                      }}
+                      className={`cursor-pointer transition-colors hover:bg-slate-50/70 focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                        loadingTransportId === t.id ? 'cursor-wait' : ''
+                      }`}
+                    >
                       <td className="px-2 py-2 text-slate-600 tabular-nums">
                         {formatDate(t.loadingDate)}
                       </td>
@@ -488,22 +504,12 @@ export const OrderDetailScreen: React.FC = () => {
                         {formatDate(t.unloadDate)}
                       </td>
                       <td className="px-2 py-2">
-                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
-                          {badge.label}
+                        <span className="inline-flex items-center gap-1">
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
+                            {badge.label}
+                          </span>
+                          {loadingTransportId === t.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />}
                         </span>
-                      </td>
-                      <td className="px-2 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void handleViewTransport(t.id, t.isBulk)}
-                          disabled={loadingTransportId === t.id}
-                          className="p-1 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded disabled:opacity-50 disabled:cursor-wait"
-                          title="View Consignment"
-                        >
-                          {loadingTransportId === t.id
-                            ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            : <ExternalLink className="w-3.5 h-3.5" />}
-                        </button>
                       </td>
                     </tr>
                   );

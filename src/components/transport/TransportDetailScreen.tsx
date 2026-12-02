@@ -13,9 +13,7 @@ import {
   Trash2,
   AlertTriangle,
   ArrowRight,
-  ExternalLink,
-  CheckCircle2,
-  Plus
+  CheckCircle2
 } from 'lucide-react';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { TransportPaymentBill } from './TransportPaymentBill';
@@ -36,14 +34,11 @@ const convertWeightUnit = (quantity: number, fromUnit: string, toUnit: string): 
 const getShortUnitLabel = (unit?: string): string =>
   unit === 'quintal' ? 'Qtl' : unit === 'kg' ? 'Kg' : 'Mt';
 
+const getRateUnitLabel = (unit?: string): string =>
+  unit === 'quintal' ? 'Qtl' : unit === 'kg' ? 'Kg' : 'Mt';
+
 const formatShortUnitQuantity = (quantity: number, unit?: string): string =>
   `${Number(quantity).toLocaleString('en-IN', { maximumFractionDigits: 2 })} ${getShortUnitLabel(unit)}`;
-
-const getOrderTypeLabel = (type?: string): string => {
-  if (type?.toLowerCase() === 'sales_order') return 'Sales Order';
-  if (type?.toLowerCase() === 'purchase_order') return 'Purchase Order';
-  return type || 'Direct';
-};
 
 const displayFlag = (value: boolean | string | undefined): string => {
   if (typeof value === 'boolean') return value ? 'Available' : 'No';
@@ -56,6 +51,7 @@ export const TransportDetailScreen: React.FC = () => {
     orders,
     commodities,
     clients,
+    brokers,
     transporters,
     pageParams,
     navigate,
@@ -81,6 +77,7 @@ export const TransportDetailScreen: React.FC = () => {
   const commodityMap = useMemo(() => new Map(commodities.map(c => [c.id, c])), [commodities]);
   const clientMap = useMemo(() => new Map(clients.map(c => [c.id, c])), [clients]);
   const transporterMap = useMemo(() => new Map(transporters.map(t => [t.id, t.name])), [transporters]);
+  const brokerMap = useMemo(() => new Map(brokers.map(b => [b.id, b.name])), [brokers]);
   const orderMap = useMemo(() => new Map(orders.map(o => [o.id, o])), [orders]);
 
   if (!transport) {
@@ -581,45 +578,71 @@ export const TransportDetailScreen: React.FC = () => {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate('transport-form', { transportId: transport.id, openItemAllocation: true, returnTo: 'transport-detail' })}
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold shadow-2xs cursor-pointer"
-          >
-            <Plus className="w-3 h-3" />
-            Manage Allocations
-          </button>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
-                <th className="px-4 py-3">Order No.</th>
-                <th className="px-4 py-3">Order Type</th>
-                <th className="px-4 py-3">Commodity</th>
-                <th className="px-4 py-3 text-right">Order Qty</th>
-                <th className="px-4 py-3 text-right">Order Rem</th>
-                <th className="px-4 py-3 text-right">Alloc in this Truck</th>
-                <th className="px-4 py-3 text-right">Order Entry</th>
-                <th className="px-4 py-3 text-right">Action</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ORDER NO</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">COMMODITY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ROUTE / PARTY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">BROKER</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">RATE</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">ORDER QTY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">REM QTY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">ALLOC IN THIS TRUCK</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">ORDER ENTRY</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {transport.items.map((item, idx) => {
-                const ord = orderMap.get(item.orderId);
+                const ord = item.orderDetails || orderMap.get(item.orderId);
+                const orderType = item.orderType || ord?.type;
+                const isSalesOrder = orderType?.toLowerCase().includes('sales');
+                const fromClientName = ord?.fromClientName
+                  || clientMap.get(ord?.fromClientId || '')?.name
+                  || '-';
+                const toClientName = ord?.toClientName
+                  || clientMap.get(ord?.toClientId || '')?.name
+                  || '-';
+                const partyName = isSalesOrder ? toClientName : fromClientName;
+                const billingFirmName = isSalesOrder ? fromClientName : toClientName;
+                const rowBgClass = ord?.status === 'COMPLETED'
+                  ? 'bg-emerald-50/40 hover:bg-emerald-100/60 border-l-4 border-l-emerald-500'
+                  : ord?.status === 'DRAFT'
+                  ? 'bg-slate-100/60 hover:bg-slate-200/60 border-l-4 border-l-slate-400 text-slate-700'
+                  : 'bg-amber-50/40 hover:bg-amber-100/60 border-l-4 border-l-amber-500';
                 const itemCommodityName = item.orderCommodity || (ord ? commodityMap.get(ord.commodityId)?.name : commodityName);
                 const itemCommodityType = item.orderCommodityType || (ord ? commodityMap.get(ord.commodityId)?.type : commodityType);
-                const orderUnit = item.orderSizeUnit || ord?.unit || 'mt';
-                const orderQuantity = item.orderSize === undefined
-                  ? ord ? convertWeightUnit(ord.quantity, ord.unit || 'mt', transport.grossWeightUnit || 'mt') : undefined
-                  : convertWeightUnit(item.orderSize, orderUnit, transport.grossWeightUnit || 'mt');
-                const remainingQuantity = item.orderSizeRemaining === undefined
+                const orderUnit = item.orderSizeUnit || ord?.remQuantityUnit || ord?.unit || 'mt';
+                const orderSize = item.orderSize ?? ord?.quantity;
+                const orderSizeRemaining = item.orderSizeRemaining ?? ord?.remQuantity;
+                const orderQuantity = orderSize === undefined
                   ? undefined
-                  : convertWeightUnit(item.orderSizeRemaining, orderUnit, transport.grossWeightUnit || 'mt');
+                  : convertWeightUnit(orderSize, orderUnit, transport.grossWeightUnit || 'mt');
+                const remainingQuantity = orderSizeRemaining === undefined
+                  ? undefined
+                  : convertWeightUnit(orderSizeRemaining, orderUnit, transport.grossWeightUnit || 'mt');
                 const orderNumber = item.orderNumber || ord?.orderNumber || item.orderId;
                 return (
-                  <tr key={item.id ?? idx} className="hover:bg-slate-50/70 transition-colors">
+                  <tr
+                    key={item.id ?? idx}
+                    tabIndex={item.orderId ? 0 : undefined}
+                    onClick={event => {
+                      if (!item.orderId || (event.target as HTMLElement).closest('button, a, input, select')) return;
+                      navigate('order-detail', { orderId: item.orderId });
+                    }}
+                    onKeyDown={event => {
+                      if (!item.orderId || event.target !== event.currentTarget) return;
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        navigate('order-detail', { orderId: item.orderId });
+                      }
+                    }}
+                    aria-label={item.orderId ? `View order ${orderNumber}` : undefined}
+                    className={`${rowBgClass} transition-colors ${item.orderId ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600' : ''}`}
+                  >
                     <td className="px-4 py-3 font-mono font-bold text-slate-900">
                       {item.orderId ? (
                         <button
@@ -627,44 +650,66 @@ export const TransportDetailScreen: React.FC = () => {
                           onClick={() => navigate('order-detail', { orderId: item.orderId })}
                           className="hover:text-blue-600 cursor-pointer"
                         >
-                          {orderNumber}
+                          <span className={isSalesOrder && ord?.isDummy
+                            ? 'text-xs font-mono font-bold text-slate-400'
+                            : `inline-flex items-center rounded px-2 py-1 text-xs font-mono font-bold ${
+                              isSalesOrder ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                            }`
+                          }>
+                            {orderNumber}
+                          </span>
                         </button>
                       ) : (
                         orderNumber
                       )}
                     </td>
-                    <td className="px-4 py-3">
-                      <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-slate-100 text-slate-700">
-                        {getOrderTypeLabel(item.orderType || ord?.type)}
-                      </span>
-                    </td>
                     <td className="px-4 py-3 text-slate-800">
                       <div>{itemCommodityName || '-'}</div>
                       {itemCommodityType && <div className="text-[10px] text-slate-500">{itemCommodityType}</div>}
                     </td>
+                    <td className="max-w-[200px] px-4 py-3">
+                      <div className="truncate" title={`${isSalesOrder ? 'To' : 'From'}: ${partyName}`}>
+                        <span className="font-semibold text-slate-800">{partyName}</span>
+                      </div>
+                      <div className="mt-1 flex items-center gap-1 truncate text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirmName}`}>
+                        <Building2 className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{billingFirmName}</span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-slate-700">
+                      {ord?.brokerName || brokerMap.get(ord?.brokerId || '') || 'Direct'}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700">
+                      {ord ? (
+                        <>
+                          {formatCurrency(ord.rate)}
+                          <span className="block text-[10px] text-slate-400">/{getRateUnitLabel(ord.unit)}</span>
+                        </>
+                      ) : '-'}
+                    </td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-600">
                       {orderQuantity === undefined ? '-' : formatShortUnitQuantity(orderQuantity, transport.grossWeightUnit)}
                     </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-600">
-                      {remainingQuantity === undefined ? '-' : formatShortUnitQuantity(remainingQuantity, transport.grossWeightUnit)}
+                    <td className="px-4 py-3 text-right tabular-nums">
+                      {remainingQuantity === undefined ? (
+                        '-'
+                      ) : (
+                        <span className={`font-bold ${
+                          orderSizeRemaining !== undefined && orderSizeRemaining <= 0
+                            ? 'text-emerald-600'
+                            : orderSizeRemaining !== undefined && orderSizeRemaining > 50
+                            ? 'text-amber-700'
+                            : 'text-slate-800'
+                        }`}>
+                          {formatShortUnitQuantity(remainingQuantity, transport.grossWeightUnit)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-3 text-right font-bold text-blue-700 tabular-nums">
                       {formatShortUnitQuantity(item.allocatedQuantity, transport.grossWeightUnit)}
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums text-slate-600">
                       {formatShortUnitQuantity(item.orderEntryQuantity || 0, transport.grossWeightUnit)}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {item.orderId && (
-                        <button
-                          type="button"
-                          onClick={() => navigate('order-detail', { orderId: item.orderId })}
-                          className="p-1 text-slate-500 hover:text-blue-600 hover:bg-slate-100 rounded"
-                          title="View Order"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </button>
-                      )}
                     </td>
                   </tr>
                 );

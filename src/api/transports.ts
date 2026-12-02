@@ -225,22 +225,29 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
   const orders = lookups.orders || [];
   const rawItems = Array.isArray(raw?.items) ? raw.items : [];
   const items: TransportItem[] = rawItems.map((item: any) => {
-    const orderValue = item.order_id ?? item.orderId ?? item.order ?? '';
+    const rawOrderDetails = item.order_details ?? item.orderDetails;
+    const orderDetails = rawOrderDetails && typeof rawOrderDetails === 'object'
+      ? normalizeOrderOptions([rawOrderDetails])[0]
+      : undefined;
+    const orderValue = item.order_id ?? item.orderId ?? rawOrderDetails?.id ?? item.order ?? '';
     const orderId = relationId(orderValue, orders.map(order => ({ id: order.id, name: order.orderNumber })));
-    const orderSize = item.order_size ?? item.orderSize;
-    const orderSizeRemaining = item.order_size_rem ?? item.orderSizeRemaining;
+    const orderSize = item.order_size ?? item.orderSize ?? rawOrderDetails?.quantity;
+    const orderSizeRemaining = item.order_size_rem ?? item.orderSizeRemaining ?? rawOrderDetails?.rem_qty;
     return {
       id: item.id === undefined || item.id === null ? undefined : Number(item.id),
       orderId,
       allocatedQuantity: Number(item.quantity ?? item.allocated_quantity ?? item.allocatedQuantity ?? 0),
       orderEntryQuantity: Number(item.order_entry ?? item.orderEntryQuantity ?? 0),
-      orderNumber: item.order === undefined || item.order === null ? undefined : String(item.order),
-      orderType: item.order_type ?? item.orderType,
+      orderDetails,
+      orderNumber: item.order === undefined || item.order === null
+        ? rawOrderDetails?.order_number ?? rawOrderDetails?.orderNumber
+        : String(item.order),
+      orderType: item.order_type ?? item.orderType ?? rawOrderDetails?.type ?? rawOrderDetails?.order_type,
       orderSize: orderSize === undefined ? undefined : Number(orderSize),
-      orderSizeUnit: item.order_size_unit ?? item.orderSizeUnit,
+      orderSizeUnit: item.order_size_unit ?? item.orderSizeUnit ?? rawOrderDetails?.rem_qty_unit,
       orderSizeRemaining: orderSizeRemaining === undefined ? undefined : Number(orderSizeRemaining),
-      orderCommodity: item.order_commodity ?? item.orderCommodity,
-      orderCommodityType: item.order_commodity_type ?? item.orderCommodityType
+      orderCommodity: item.order_commodity ?? item.orderCommodity ?? rawOrderDetails?.commodity,
+      orderCommodityType: item.order_commodity_type ?? item.orderCommodityType ?? rawOrderDetails?.commodity_type
     };
   });
   const rawTransporterBank = raw?.transporter_bank ?? raw?.transporterBank;

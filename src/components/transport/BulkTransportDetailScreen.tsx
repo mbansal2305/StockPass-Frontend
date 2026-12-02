@@ -1,10 +1,16 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Building2, Calendar, Edit2, Layers, Loader2, Trash2, Truck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, Calendar, Edit2, Layers, Loader2, Trash2, Truck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BulkTransportDetail, transportsApi } from '../../api';
 import { TransportStatus } from '../../types';
-import { formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
+import { formatCurrency, formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
 import { ConfirmationModal } from '../common/ConfirmationModal';
+
+const getRateUnitLabel = (unit?: string): string => {
+  if (unit === 'quintal') return 'Qtl';
+  if (unit === 'kg') return 'Kg';
+  return 'Mt';
+};
 
 export const BulkTransportDetailScreen: React.FC = () => {
   const { pageParams, navigate, clients, commodities, orders, transporters, refreshData, showToast } = useApp();
@@ -111,7 +117,7 @@ export const BulkTransportDetailScreen: React.FC = () => {
   const billingFirm = clientMap.get(bulk.billingFirmId || firstTransport?.billingFirmId || '');
   const transporter = transporterMap.get(bulk.transporterId || firstTransport?.transporterId || '');
   const commodity = commodityMap.get(bulk.commodityId || firstTransport?.commodityId || '');
-  const order = orders.find(item => item.id === bulk.orderId);
+  const order = bulk.order || orders.find(item => item.id === bulk.orderId);
   const grossTotal = bulk.transports.reduce((total, transport) => total + (transport.grossWeight || 0), 0);
   const receivedTotal = bulk.totalReceivedWeight ?? bulk.transports.reduce((total, transport) => total + (transport.receivedWeight || 0), 0);
   const bagTotal = bulk.transports.reduce((total, transport) => total + (transport.bagNumbers || 0), 0);
@@ -133,6 +139,13 @@ export const BulkTransportDetailScreen: React.FC = () => {
   const createdBy = bulk.createdBy || firstTransport?.createdBy;
   const createdAt = bulk.createdAt || firstTransport?.createdAt;
   const createdDate = createdAt?.includes('T') ? createdAt.slice(0, 10) : createdAt;
+  const orderRemainingQuantity = order?.remQuantity ?? (order ? order.quantity - order.quantityFulfilled : undefined);
+  const orderFromClientName = order
+    ? clientMap.get(order.fromClientId)?.name || order.fromClientName || '-'
+    : '-';
+  const orderToClientName = order
+    ? clientMap.get(order.toClientId)?.name || order.toClientName || '-'
+    : '-';
 
   return (
     <div className="space-y-5">
@@ -233,6 +246,82 @@ export const BulkTransportDetailScreen: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {order && (
+        <section className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+          <div className="flex items-center justify-between border-b border-slate-200 p-4">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-900">Order Details</h2>
+          </div>
+          <div className="divide-y divide-slate-100">
+            <div
+              role="link"
+              tabIndex={0}
+              onClick={() => navigate('order-detail', { orderId: order.id, orderType: order.type })}
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  navigate('order-detail', { orderId: order.id, orderType: order.type });
+                }
+              }}
+              className="cursor-pointer p-3.5 text-xs transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={order.type === 'SALES ORDER' && order.isDummy
+                      ? 'text-xs font-mono font-bold text-slate-400'
+                      : `inline-flex items-center rounded px-2 py-1 text-xs font-mono font-bold ${
+                        order.type === 'SALES ORDER' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'
+                      }`
+                    }>
+                      {order.orderNumber || order.id}
+                    </span>
+                    <span className="flex min-w-0 max-w-full items-center gap-1 truncate text-[10px] font-semibold text-violet-700">
+                      <Building2 className="h-3 w-3 shrink-0" />
+                      <span className="truncate">
+                        {order.type === 'SALES ORDER'
+                          ? orderFromClientName
+                          : orderToClientName}
+                      </span>
+                    </span>
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                      {order.type === 'PURCHASE ORDER' ? 'Purchase Order' : 'Sales Order'}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center gap-1 text-[11px] text-slate-500">
+                    <span>{orderFromClientName}</span>
+                    <ArrowRight className="h-2.5 w-2.5 shrink-0" />
+                    <span>{orderToClientName}</span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="inline-flex rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">
+                      {order.commodityName || commodityName || '-'}
+                      {(order.commodityType || commodityType) ? ` · ${order.commodityType || commodityType}` : ''}
+                    </span>
+                    <span className="font-semibold text-blue-700">{formatQuantityWithUnit(order.quantity, order.unit)}</span>
+                    <span className="font-medium text-slate-700">{formatCurrency(order.rate)} / {getRateUnitLabel(order.unit)}</span>
+                    <span className="font-medium text-slate-600">Broker: {order.brokerName || 'Direct'}</span>
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className={`font-bold tabular-nums ${
+                    orderRemainingQuantity !== undefined && orderRemainingQuantity <= 0
+                      ? 'text-emerald-700'
+                      : 'text-amber-700'
+                  }`}>
+                    {orderRemainingQuantity === undefined
+                      ? '-'
+                      : formatQuantityWithUnit(orderRemainingQuantity, order.remQuantityUnit || order.unit)}
+                  </div>
+                  <div className="mt-0.5 text-[10px] font-semibold text-slate-500">
+                    {order.status.charAt(0) + order.status.slice(1).toLowerCase()}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="space-y-4 rounded-lg border border-slate-200 bg-white p-5">
         <div className="border-b border-slate-100 pb-2">

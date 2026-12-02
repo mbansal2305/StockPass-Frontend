@@ -131,7 +131,20 @@ export const TransportFormScreen: React.FC = () => {
   const [agencyOptions, setAgencyOptions] = useState(transporters);
   const [salesOrders, setSalesOrders] = useState(orders.filter(order => order.type === 'SALES ORDER'));
   const [purchaseOrders, setPurchaseOrders] = useState(orders.filter(order => order.type === 'PURCHASE ORDER'));
-  const contractOrders = [...salesOrders, ...purchaseOrders];
+  const existingItemOrders = existingTransport?.items.flatMap(item => item.orderDetails ? [item.orderDetails] : []) || [];
+  const salesOrdersWithExisting = [
+    ...salesOrders,
+    ...existingItemOrders.filter(order =>
+      order.type === 'SALES ORDER' && !salesOrders.some(option => sameId(option.id, order.id))
+    )
+  ];
+  const purchaseOrdersWithExisting = [
+    ...purchaseOrders,
+    ...existingItemOrders.filter(order =>
+      order.type === 'PURCHASE ORDER' && !purchaseOrders.some(option => sameId(option.id, order.id))
+    )
+  ];
+  const contractOrders = [...salesOrdersWithExisting, ...purchaseOrdersWithExisting];
   const getFallbackOption = (id: string, name?: string, city?: string): TransportClientOption[] =>
     id && !locations.some(location => sameId(location.id, id)) && name
       ? [{ id, name, city }]
@@ -175,8 +188,8 @@ export const TransportFormScreen: React.FC = () => {
 
   const sourceClientName = locations.find(location => location.id === formData.fromClientId)?.name || 'Selected origin';
   const destinationClientName = locations.find(location => location.id === formData.toClientId)?.name || 'Selected destination';
-  const salesOrdersForCommodity = salesOrders.filter(order => sameId(order.commodityId, formData.commodityId));
-  const purchaseOrdersForCommodity = purchaseOrders.filter(order => sameId(order.commodityId, formData.commodityId));
+  const salesOrdersForCommodity = salesOrdersWithExisting.filter(order => sameId(order.commodityId, formData.commodityId));
+  const purchaseOrdersForCommodity = purchaseOrdersWithExisting.filter(order => sameId(order.commodityId, formData.commodityId));
   const contractOrdersForCommodity = [...salesOrdersForCommodity, ...purchaseOrdersForCommodity];
 
   useEffect(() => {

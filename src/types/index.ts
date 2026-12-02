@@ -265,6 +265,7 @@ export interface TransportItem {
   orderId: string;
   allocatedQuantity: number; // In the transport gross-weight unit
   orderEntryQuantity?: number; // In the transport gross-weight unit
+  orderDetails?: Order;
   orderNumber?: string;
   orderType?: string;
   orderSize?: number;

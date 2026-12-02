@@ -766,6 +766,20 @@ export const TransportListScreen: React.FC = () => {
                   const statusBadge = getTransportStatusBadge(t.status);
                   const canChangeStatus = (t.status !== 'PAID' || isOwner)
                     && (!isLabour || t.status === 'PENDING' || t.status === 'DELIVERY');
+                  const statusActionStatus: TransportStatus = t.status === 'PENDING'
+                    ? t.transportType === 'Delivery'
+                      ? 'DELIVERY'
+                      : t.transportType === 'Finance'
+                      ? 'FINANCE'
+                      : 'PAID'
+                    : 'PENDING';
+                  const statusActionLabel = t.status !== 'PENDING'
+                    ? 'Move to PENDING'
+                    : statusActionStatus === 'DELIVERY'
+                    ? 'Mark as DELIVERY'
+                    : statusActionStatus === 'FINANCE'
+                    ? 'Mark as FINANCE'
+                    : 'Mark as PAID';
                   const grossWeightKg = t.grossWeightUnit === 'mt'
                     ? t.grossWeight * 1000
                     : t.grossWeightUnit === 'quintal'
@@ -974,21 +988,27 @@ export const TransportListScreen: React.FC = () => {
                                   <span>View Consignment</span>
                                 </button>
 
-                                {canChangeStatus && t.status !== 'PAID' && (
+                                {!t.bulkTransport && canChangeStatus && statusActionStatus !== t.status && (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setOpenActionMenuId(null);
-                                      setStatusChangeTarget({ transport: t, status: 'PAID' });
+                                      setStatusChangeTarget({ transport: t, status: statusActionStatus });
                                     }}
-                                    className="w-full flex items-center gap-2 px-3 py-2 text-xs font-medium text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                                    className={`w-full flex items-center gap-2 px-3 py-2 text-xs font-medium cursor-pointer ${
+                                      statusActionStatus === 'PENDING'
+                                        ? 'text-amber-700 hover:bg-amber-50'
+                                        : 'text-emerald-700 hover:bg-emerald-50'
+                                    }`}
                                   >
-                                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600" />
-                                    <span>Mark as PAID</span>
+                                    <CheckCircle className={`w-3.5 h-3.5 ${
+                                      statusActionStatus === 'PENDING' ? 'text-amber-600' : 'text-emerald-600'
+                                    }`} />
+                                    <span>{statusActionLabel}</span>
                                   </button>
                                 )}
 
-                                {canChangeStatus && t.status !== 'REJECTED' && (
+                                {!t.bulkTransport && canChangeStatus && t.status !== 'REJECTED' && (
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -1018,7 +1038,7 @@ export const TransportListScreen: React.FC = () => {
                                   </button>
                                 )}
 
-                                {isOwner && (
+                                {isOwner && !t.bulkTransport && (
                                   <>
                                     <div className="my-1 border-t border-slate-100" />
                                     <button
