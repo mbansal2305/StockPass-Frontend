@@ -35,6 +35,7 @@ export interface DashboardInTransitTransport {
   gross_wt: number;
   bag_nos: number;
   quantity_unit: string;
+  loading_date: string | null;
   unload_date: string | null;
 }
 

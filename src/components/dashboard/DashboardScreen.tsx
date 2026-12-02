@@ -17,6 +17,27 @@ const transportStages = [
   { status: 'PAID', label: 'Settled & Paid', color: 'bg-emerald-600' }
 ];
 
+const getLoadingDateTimestamp = (loadingDate: string | null): number | null => {
+  if (!loadingDate) return null;
+  const timestamp = Date.parse(loadingDate);
+  return Number.isNaN(timestamp) ? null : timestamp;
+};
+
+const getLoadingAgeLabel = (loadingDate: string | null): string | null => {
+  const timestamp = getLoadingDateTimestamp(loadingDate);
+  if (timestamp === null) return null;
+
+  const loadedDate = new Date(timestamp);
+  const today = new Date();
+  const loadedDay = Date.UTC(loadedDate.getUTCFullYear(), loadedDate.getUTCMonth(), loadedDate.getUTCDate());
+  const todayDay = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  const daysAgo = Math.floor((todayDay - loadedDay) / 86400000);
+
+  if (daysAgo < 0) return null;
+  if (daysAgo === 0) return 'today';
+  return `${daysAgo} ${daysAgo === 1 ? 'day' : 'days'} ago`;
+};
+
 export const DashboardScreen: React.FC = () => {
   const { navigate, transportGet, showToast } = useApp();
   const [timeRange, setTimeRange] = useState<DashboardTimeRange>('all_time');
@@ -54,6 +75,13 @@ export const DashboardScreen: React.FC = () => {
     return match?.[1] ?? 0;
   };
   const totalTransports = transportStages.reduce((total, stage) => total + statusCount(stage.status), 0);
+  const pendingTransports = [...(dashboard?.in_transit_transports ?? [])].sort((a, b) => {
+    const aLoadingDate = getLoadingDateTimestamp(a.loading_date);
+    const bLoadingDate = getLoadingDateTimestamp(b.loading_date);
+    if (aLoadingDate === null) return bLoadingDate === null ? 0 : 1;
+    if (bLoadingDate === null) return -1;
+    return aLoadingDate - bLoadingDate;
+  });
 
   const openTransport = async (transportId: string) => {
     try {
@@ -267,8 +295,9 @@ export const DashboardScreen: React.FC = () => {
                     <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto mb-1" />
                     No vehicles are currently in transit.
                   </div>
-                ) : dashboard.in_transit_transports.map(transport => {
+                ) : pendingTransports.map(transport => {
                   const badge = getTransportStatusBadge(transport.status.toUpperCase());
+                  const loadingAgeLabel = getLoadingAgeLabel(transport.loading_date);
                   return (
                     <div key={transport.id} onClick={() => {
                       if (transport.bulk_transport) {
@@ -322,7 +351,11 @@ export const DashboardScreen: React.FC = () => {
                             <span className="h-3 w-px bg-slate-300" aria-hidden="true" />
                             <span className="text-[10px] font-normal text-slate-400">{transport.bag_nos} bags</span>
                           </div>
-                          <div className="text-[10px] text-slate-400 mt-1">Unload: {transport.unload_date ? formatDate(transport.unload_date) : '-'}</div>
+                          <div className="text-[10px] text-slate-400 mt-1">
+                            <span className="font-semibold text-slate-600">Loading:</span> {transport.loading_date ? formatDate(transport.loading_date) : '-'}
+                            {loadingAgeLabel && ` (${loadingAgeLabel})`}
+                            {' | '}<span className="font-semibold text-slate-600">Unload:</span> {transport.unload_date ? formatDate(transport.unload_date) : '-'}
+                          </div>
                         </div>
                         <span className={`inline-flex shrink-0 items-center px-1.5 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
                           {badge.label}

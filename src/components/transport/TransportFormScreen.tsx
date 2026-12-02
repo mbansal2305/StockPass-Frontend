@@ -765,12 +765,13 @@ export const TransportFormScreen: React.FC = () => {
               <label htmlFor="transport-direction" className="block text-xs font-medium text-slate-700 mb-1">Direction</label>
               <select
                 id="transport-direction"
+                autoFocus={!editingTransportId}
                 value={formData.direction}
                 onChange={event => handleDirectionChange(event.target.value as TransportDirection)}
                 className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none"
               >
-                <option value="inward">Inward</option>
                 <option value="outward">Outward</option>
+                <option value="inward">Inward</option>
               </select>
             </div>
 
@@ -812,7 +813,6 @@ export const TransportFormScreen: React.FC = () => {
               <input
                 type="text"
                 required
-                autoFocus={!editingTransportId}
                 value={formData.vehicleNumber}
                 onChange={(e) => setFormData({ ...formData, vehicleNumber: e.target.value })}
                 placeholder="Enter vehicle number"
