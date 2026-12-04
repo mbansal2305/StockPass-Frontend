@@ -74,8 +74,14 @@
     display: none !important;
   }
 
+  body:has(> .gate-pass-print-root) > *:not(.gate-pass-print-root) {
+    display: none !important;
+  }
+
   .payment-bill-print-root,
   .payment-bill-print-root *,
+  .gate-pass-print-root,
+  .gate-pass-print-root *,
   .expense-bill-print-root,
   .expense-bill-print-root *,
   .bill-hisaab-print-root,
@@ -102,6 +108,81 @@
     padding: 0 !important;
     box-shadow: none !important;
     break-inside: avoid;
+  }
+
+  .gate-pass-print-root {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: visible !important;
+    display: block !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+
+  .gate-pass-paper {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 53.98mm !important;
+    height: 85.6mm !important;
+    margin: 0 !important;
+    padding: 3mm !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+    break-inside: avoid;
+  }
+
+  .gate-pass-print-content {
+    display: block !important;
+    width: 53.98mm !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+  }
+
+  .gate-pass-paper header > div {
+    width: 10mm !important;
+    height: 10mm !important;
+  }
+
+  .gate-pass-paper header {
+    gap: 2mm !important;
+    padding-bottom: 2mm !important;
+  }
+
+  .gate-pass-paper h1 {
+    font-size: 8pt !important;
+    line-height: 1.1 !important;
+    overflow-wrap: anywhere !important;
+  }
+
+  .gate-pass-paper h2 {
+    padding-block: 2mm !important;
+    font-size: 11pt !important;
+  }
+
+  .gate-pass-paper dl > div {
+    gap: 2mm !important;
+    padding-block: 1mm !important;
+  }
+
+  .gate-pass-paper dt {
+    font-size: 8pt !important;
+    line-height: 1.1 !important;
+  }
+
+  .gate-pass-paper dd {
+    font-size: 9pt !important;
+    line-height: 1.1 !important;
+  }
+
+  .gate-pass-paper p {
+    margin-top: auto !important;
+    padding-top: 2mm !important;
+    font-size: 7pt !important;
+    line-height: 1.1 !important;
   }
 
   .expense-bill-print-root {
@@ -258,6 +339,14 @@
   .print-only {
     display: block !important;
   }
+}
+
+.gate-pass-paper {
+  width: min(300px, calc(100vw - 32px));
+  aspect-ratio: 53.98 / 85.6;
+  padding: 18px;
+  box-sizing: border-box;
+  border-radius: 12px;
 }
 
 .order-print-root {

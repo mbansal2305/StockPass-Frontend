@@ -299,6 +299,7 @@ export interface Transport {
   direction?: TransportDirection;
   billingFirmId: string;
   billingFirmName?: string;
+  billingFirmImageUrl?: string | null;
   commodityId: string;
   commodityName?: string;
   commodityType?: string;

@@ -22,13 +22,15 @@ import {
   MoreVertical,
   SlidersHorizontal,
   ChevronDown,
-  ArrowUpDown
+  ArrowUpDown,
+  Printer
 } from 'lucide-react';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
 import { MultiSearchableSelect } from '../common/SearchableSelect';
 import { formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
 import { sortOptionalStrings } from '../../utils/sortOptionalStrings';
+import { TransportGatePassPreview } from './TransportGatePassPreview';
 
 const toNumericIds = (ids: string[]): number[] | undefined => {
   const numericIds = ids
@@ -150,6 +152,7 @@ export const TransportListScreen: React.FC = () => {
     status: TransportStatus;
   } | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [gatePassTransport, setGatePassTransport] = useState<Transport | null>(null);
   const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
   const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
   const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -906,13 +909,24 @@ export const TransportListScreen: React.FC = () => {
                         {t.bulkTransport ? (
                           <span className="text-slate-400">—</span>
                         ) : (
-                          <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
-                            t.gatepass === true
-                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                              : 'border-slate-200 bg-slate-50 text-slate-500'
-                          }`}>
-                            {t.gatepass === true ? 'Paid' : 'Unpaid'}
-                          </span>
+                          <div className="inline-flex items-center gap-2">
+                            <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
+                              t.gatepass === true
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-slate-200 bg-slate-50 text-slate-500'
+                            }`}>
+                              {t.gatepass === true ? 'Paid' : 'Unpaid'}
+                            </span>
+                            <button
+                              type="button"
+                              title="Print gate pass"
+                              aria-label={`Print gate pass for ${t.billNumber}`}
+                              onClick={() => setGatePassTransport(t)}
+                              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            >
+                              <Printer className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
                         )}
                       </td>
 
@@ -1157,6 +1171,14 @@ export const TransportListScreen: React.FC = () => {
       </div>
 
       {/* Confirmation Modals */}
+      {gatePassTransport && !gatePassTransport.bulkTransport && (
+        <TransportGatePassPreview
+          transport={gatePassTransport}
+          currentUser={currentUser}
+          onClose={() => setGatePassTransport(null)}
+        />
+      )}
+
       <ConfirmationModal
         isOpen={!!statusChangeTarget}
         title="Update Transport Status"

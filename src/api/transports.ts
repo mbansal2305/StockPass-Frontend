@@ -280,6 +280,8 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     direction: normalizeDirection(raw?.direction),
     billingFirmId: relationId(raw?.billing_firm_id ?? raw?.billingFirmId ?? raw?.billing_firm, lookups.clients),
     billingFirmName: relationName(raw?.billing_firm) ?? raw?.billing_firm_name ?? raw?.billingFirmName ?? undefined,
+    billingFirmImageUrl: raw?.billing_firm?.image_url ?? raw?.billing_firm?.imageUrl
+      ?? raw?.billing_firm_image_url ?? raw?.billingFirmImageUrl ?? null,
     commodityId: relationId(raw?.commodity_id ?? raw?.commodityId ?? raw?.commodity, lookups.commodities),
     commodityName: relationName(raw?.commodity) ?? raw?.commodity_name ?? raw?.commodityName ?? undefined,
     commodityType: raw?.commodity_type ?? raw?.commodityType ?? undefined,
