@@ -1,4 +1,5 @@
 import { apiClient } from './client';
+import type { TransportDirection } from '../types';
 
 export type DashboardTimeRange = 'all_time' | 'this_month' | 'this_week';
 
@@ -24,6 +25,8 @@ export interface DashboardInTransitTransport {
   vehicle_nos: number | null;
   bulk_transport: boolean;
   bill_no: string;
+  transport_type?: string | null;
+  direction?: TransportDirection | null;
   status: string;
   transporter: string | null;
   transporter_agency: string | null;

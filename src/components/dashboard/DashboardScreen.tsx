@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, ArrowRight, Building2, CheckCircle2, ClipboardList, Clock, Layers, Loader2, Plus, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
+import { AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ClipboardList, Clock, Layers, Loader2, Plus, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
 import { dashboardApi, DashboardData, DashboardTimeRange } from '../../api/dashboard';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
@@ -11,10 +11,12 @@ const dateRanges: { value: DashboardTimeRange; label: string }[] = [
 ];
 
 const transportStages = [
+  { status: 'DRAFT', label: 'Draft', color: 'bg-slate-400' },
   { status: 'PENDING', label: 'Pending / Loading', color: 'bg-amber-500' },
   { status: 'DELIVERY', label: 'Delivery', color: 'bg-sky-600' },
   { status: 'FINANCE', label: 'Finance', color: 'bg-purple-600' },
-  { status: 'PAID', label: 'Settled & Paid', color: 'bg-emerald-600' }
+  { status: 'PAID', label: 'Settled & Paid', color: 'bg-emerald-600' },
+  { status: 'REJECTED', label: 'Rejected', color: 'bg-red-600' }
 ];
 
 const getLoadingDateTimestamp = (loadingDate: string | null): number | null => {
@@ -23,7 +25,7 @@ const getLoadingDateTimestamp = (loadingDate: string | null): number | null => {
   return Number.isNaN(timestamp) ? null : timestamp;
 };
 
-const getLoadingAgeLabel = (loadingDate: string | null): string | null => {
+const getLoadingAgeDays = (loadingDate: string | null): number | null => {
   const timestamp = getLoadingDateTimestamp(loadingDate);
   if (timestamp === null) return null;
 
@@ -34,8 +36,7 @@ const getLoadingAgeLabel = (loadingDate: string | null): string | null => {
   const daysAgo = Math.floor((todayDay - loadedDay) / 86400000);
 
   if (daysAgo < 0) return null;
-  if (daysAgo === 0) return 'today';
-  return `${daysAgo} ${daysAgo === 1 ? 'day' : 'days'} ago`;
+  return daysAgo;
 };
 
 export const DashboardScreen: React.FC = () => {
@@ -116,24 +117,28 @@ export const DashboardScreen: React.FC = () => {
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => navigate('order-form')}
-            className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New
-            <ShoppingCart className="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('transport-form', { returnTo: 'transport' })}
-            className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New
-            <Truck className="w-3.5 h-3.5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate('order-form')}
+              aria-label="Create new order"
+              className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New
+              <ShoppingCart className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('transport-form', { returnTo: 'transport' })}
+              aria-label="Create new transport"
+              className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              New
+              <Truck className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       </div>
 
@@ -297,7 +302,14 @@ export const DashboardScreen: React.FC = () => {
                   </div>
                 ) : pendingTransports.map(transport => {
                   const badge = getTransportStatusBadge(transport.status.toUpperCase());
-                  const loadingAgeLabel = getLoadingAgeLabel(transport.loading_date);
+                  const loadingAgeDays = getLoadingAgeDays(transport.loading_date);
+                  const loadingAgeLabel = loadingAgeDays === null
+                    ? null
+                    : loadingAgeDays === 0
+                      ? 'today'
+                      : `${loadingAgeDays} ${loadingAgeDays === 1 ? 'day' : 'days'} ago`;
+                  const transportType = transport.transport_type?.trim().toLowerCase();
+                  const isInward = !transport.bulk_transport && transport.direction === 'inward';
                   return (
                     <div key={transport.id} onClick={() => {
                       if (transport.bulk_transport) {
@@ -309,6 +321,15 @@ export const DashboardScreen: React.FC = () => {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            {transportType && transportType !== 'normal' && (
+                              <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
+                                transportType === 'finance'
+                                  ? 'border-purple-200 bg-purple-50 text-purple-800'
+                                  : 'border-blue-200 bg-blue-50 text-blue-800'
+                              }`}>
+                                {transportType === 'finance' ? 'FIN' : 'DEL'}
+                              </span>
+                            )}
                             <span className="font-mono font-bold text-slate-900">{transport.bill_no}</span>
                             {transport.bulk_transport && (
                               <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-teal-800">
@@ -336,13 +357,19 @@ export const DashboardScreen: React.FC = () => {
                             </span>
                           </div>
                           <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px]">
-                            <ArrowRight className="h-2.5 w-2.5 shrink-0 text-emerald-600" aria-hidden="true" />
-                            <span className="truncate font-semibold text-slate-800">{transport.to_client || '-'}</span>
-                            <span className="shrink-0 text-slate-400">From</span>
+                            {isInward ? (
+                              <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                            ) : (
+                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                            )}
+                            <span className="truncate font-semibold text-slate-800">{isInward ? transport.from_client || '-' : transport.to_client || '-'}</span>
+                            <span className="shrink-0 text-slate-400">{isInward ? 'To' : 'From'}</span>
                             <span className={`truncate text-slate-500 ${transport.bulk_transport ? 'font-semibold' : ''}`}>
                               {transport.bulk_transport
                                 ? `${transport.from_client_nos ?? 0} Locations`
-                                : transport.from_client || '-'}
+                                : isInward
+                                  ? transport.to_client || '-'
+                                  : transport.from_client || '-'}
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-2 text-[11px] mt-1">
@@ -353,7 +380,17 @@ export const DashboardScreen: React.FC = () => {
                           </div>
                           <div className="text-[10px] text-slate-400 mt-1">
                             <span className="font-semibold text-slate-600">Loading:</span> {transport.loading_date ? formatDate(transport.loading_date) : '-'}
-                            {loadingAgeLabel && ` (${loadingAgeLabel})`}
+                            {loadingAgeLabel && (
+                              <span className={
+                                loadingAgeDays !== null && loadingAgeDays > 30
+                                  ? 'text-red-600'
+                                  : loadingAgeDays !== null && loadingAgeDays >= 15
+                                    ? 'text-amber-800'
+                                    : 'text-slate-400'
+                              }>
+                                {' '}({loadingAgeLabel})
+                              </span>
+                            )}
                             {' | '}<span className="font-semibold text-slate-600">Unload:</span> {transport.unload_date ? formatDate(transport.unload_date) : '-'}
                           </div>
                         </div>
@@ -370,7 +407,7 @@ export const DashboardScreen: React.FC = () => {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <section className="bg-white rounded-xl border border-slate-200 p-5 shadow-2xs space-y-3">
-              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Transport Pipeline Stages</h3>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Transport Status Counts</h3>
               <div className="space-y-3 text-xs">
                 {transportStages.map(stage => {
                   const count = statusCount(stage.status);
@@ -379,7 +416,7 @@ export const DashboardScreen: React.FC = () => {
                     <div key={stage.status}>
                       <div className="flex justify-between items-center mb-1">
                         <span className="text-slate-600">{stage.label}</span>
-                        <span className="font-bold text-slate-800 tabular-nums">{count} vehicles</span>
+                        <span className="font-bold text-slate-800 tabular-nums">{count} {count === 1 ? 'vehicle' : 'vehicles'}</span>
                       </div>
                       <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
                         <div className={`${stage.color} h-full rounded-full`} style={{ width: `${percentage}%` }} />
