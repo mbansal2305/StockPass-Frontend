@@ -731,6 +731,7 @@ export const TransportListScreen: React.FC = () => {
                     Bill <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Gate Pass</th>
                 <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">Vehicle No</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Commodity</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Route (To / From)</th>
@@ -898,6 +899,21 @@ export const TransportListScreen: React.FC = () => {
                           <Building2 className="h-3 w-3 shrink-0" />
                           <span className="truncate">{billingFirm}</span>
                         </div>
+                      </td>
+
+                      {/* Gate Pass */}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {t.bulkTransport ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
+                            t.gatepass === true
+                              ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                              : 'border-slate-200 bg-slate-50 text-slate-500'
+                          }`}>
+                            {t.gatepass === true ? 'Paid' : 'Unpaid'}
+                          </span>
+                        )}
                       </td>
 
                       {/* Vehicle Number */}

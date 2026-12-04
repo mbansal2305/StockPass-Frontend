@@ -682,7 +682,7 @@ export const OrderListScreen: React.FC = () => {
               <tr>
                 <th
                   aria-sort={sortField === 'contractDate' ? (sortAsc ? 'ascending' : 'descending') : undefined}
-                  className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
+                  className="sticky top-0 z-10 bg-slate-50 px-2 py-3"
                 >
                   <button
                     type="button"
@@ -700,22 +700,22 @@ export const OrderListScreen: React.FC = () => {
                     ORDER NO <ArrowUpDown className="w-3 h-3" />
                   </div>
                 </th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">COMMODITY</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ROUTE / PARTY</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">BROKER</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">RATE</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ORDER QTY</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-left">REM QTY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">COMMODITY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">ROUTE / PARTY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">BROKER</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3 text-right">RATE</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">ORDER QTY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3 text-left">REM QTY</th>
                 <th 
                   onClick={() => toggleSort('expiryDate')}
-                  className="sticky top-0 z-10 bg-slate-50 px-4 py-3 cursor-pointer hover:text-slate-900"
+                  className="sticky top-0 z-10 bg-slate-50 px-3 py-3 cursor-pointer hover:text-slate-900"
                 >
                   <div className="flex items-center gap-1">
                     CONTRACT PERIOD <ArrowUpDown className="w-3 h-3" />
                   </div>
                 </th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">NOTES</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">ACTIONS</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">NOTES</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3 text-right">ACTIONS</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -788,7 +788,7 @@ export const OrderListScreen: React.FC = () => {
                       className={`${rowBgClass} cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600`}
                     >
                       {/* Contract Date */}
-                      <td className="px-4 py-3 whitespace-nowrap text-slate-600 tabular-nums">
+                      <td className="px-3 py-3 whitespace-nowrap text-slate-600 tabular-nums">
                         {formatShortDate(order.contractDate)}
                       </td>
 
@@ -813,7 +813,7 @@ export const OrderListScreen: React.FC = () => {
                       </td>
 
                       {/* Commodity */}
-                      <td className="px-4 py-3 font-medium text-slate-800">
+                      <td className="px-3 py-3 font-medium text-slate-800">
                         {commodityName}
                         {commodityType && (
                           <div className="text-[10px] text-slate-400">{commodityType}</div>
@@ -821,7 +821,7 @@ export const OrderListScreen: React.FC = () => {
                       </td>
 
                       {/* Route based on order type: Purchase -> From only, Sales -> To only */}
-                      <td className="px-4 py-3 max-w-[200px]">
+                      <td className="px-3 py-3 max-w-[180px]">
                         {order.type === 'PURCHASE ORDER' ? (
                           <div>
                             <div className="truncate" title={`From: ${fromClient}`}>
@@ -830,9 +830,9 @@ export const OrderListScreen: React.FC = () => {
                               </span> */}
                               <span className="text-slate-800 font-semibold">{fromClient}</span>
                             </div>
-                            <div className="mt-1 flex items-center gap-1 truncate text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
+                            <div className="mt-1 flex items-start gap-1 text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
                               <Building2 className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{billingFirm}</span>
+                              <span className="min-w-0 break-words">{billingFirm}</span>
                             </div>
                           </div>
                         ) : (
@@ -843,32 +843,32 @@ export const OrderListScreen: React.FC = () => {
                               </span> */}
                               <span className="text-slate-800 font-semibold">{toClient}</span>
                             </div>
-                            <div className="mt-1 flex items-center gap-1 truncate text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
+                            <div className="mt-1 flex items-start gap-1 text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
                               <Building2 className="w-3 h-3 shrink-0" />
-                              <span className="truncate">{billingFirm}</span>
+                              <span className="min-w-0 break-words">{billingFirm}</span>
                             </div>
                           </div>
                         )}
                       </td>
 
                       {/* Broker */}
-                      <td className="px-4 py-3 text-slate-700">
+                      <td className="px-3 py-3 text-slate-700">
                         {order.brokerName || brokerMap.get(order.brokerId) || 'Direct'}
                       </td>
 
                       {/* Rate */}
-                      <td className="px-4 py-3 text-right tabular-nums font-mono text-slate-700">
+                      <td className="px-3 py-3 text-right tabular-nums font-mono text-slate-700">
                         {formatCurrency(order.rate)}
                         <span className="text-[10px] text-slate-400 block">/{getRateUnitLabel(order.unit)}</span>
                       </td>
 
                       {/* Quantity */}
-                      <td className="px-4 py-3 font-semibold text-slate-900 tabular-nums">
+                      <td className="px-3 py-3 font-semibold text-slate-900 tabular-nums">
                         {formatQuantityWithUnit(order.quantity, order.unit)}
                       </td>
 
                       {/* Remaining Quantity */}
-                      <td className="px-4 py-3 text-left tabular-nums">
+                      <td className="px-3 py-3 text-left tabular-nums">
                         <span
                           className={`font-bold ${
                             remaining <= 0
@@ -883,7 +883,7 @@ export const OrderListScreen: React.FC = () => {
                       </td>
 
                       {/* Contract Period */}
-                      <td className="px-4 py-3 whitespace-nowrap text-slate-600 tabular-nums">
+                      <td className="px-3 py-3 whitespace-nowrap text-slate-600 tabular-nums">
                         {formatShortDate(order.startDate)}
                         <div className="mt-0.5 text-[10px] text-slate-500">
                           Expiry: {formatShortDate(order.expiryDate)}
@@ -914,9 +914,9 @@ export const OrderListScreen: React.FC = () => {
                       </td>
 
                       {/* Notes */}
-                      <td className="px-4 py-3 max-w-[240px] text-slate-600" onClick={event => event.stopPropagation()}>
+                      <td className="px-3 py-3 max-w-[200px] text-slate-600" onClick={event => event.stopPropagation()}>
                         {editingNotesOrderId === order.id ? (
-                          <div className="flex min-w-[240px] items-center gap-1">
+                          <div className="flex min-w-[200px] items-center gap-1">
                             <input
                               autoFocus
                               aria-label={`Notes for order ${order.orderNumber}`}
@@ -931,7 +931,7 @@ export const OrderListScreen: React.FC = () => {
                                 }
                               }}
                               disabled={savingNotesOrderId === order.id}
-                              className="min-w-[180px] flex-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
+                              className="min-w-0 flex-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:border-blue-500 focus:outline-none"
                             />
                             <button
                               type="button"
@@ -957,7 +957,7 @@ export const OrderListScreen: React.FC = () => {
                             </button>
                           </div>
                         ) : (
-                          <div className="flex min-w-[240px] items-center gap-1">
+                          <div className="flex min-w-[200px] items-center gap-1">
                             <span className="min-w-0 flex-1 line-clamp-2 whitespace-normal break-words" title={order.notes || undefined}>
                               {order.notes || '-'}
                             </span>

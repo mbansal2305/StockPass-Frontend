@@ -23,12 +23,23 @@ export const OrderFormScreen: React.FC = () => {
     refreshData,
     showToast,
     orderAdd,
-    orderUpdate
+    orderUpdate,
+    orderGet,
+    currentUser
   } = useApp();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const editingOrderId = pageParams.orderId;
   const existingOrder = editingOrderId ? orders.find(o => o.id === editingOrderId) : null;
+  const isOwner = currentUser?.role === 'OWNER';
+  const [orderLoadState, setOrderLoadState] = useState<'loading' | 'loaded' | 'failed'>(
+    editingOrderId ? 'loading' : 'loaded'
+  );
+  const [loadedOrderStatus, setLoadedOrderStatus] = useState<OrderStatus | null>(null);
+  const isCompletedOrder = loadedOrderStatus === 'COMPLETED';
+  const isFormReadOnly = Boolean(editingOrderId) && (
+    orderLoadState !== 'loaded' || (isCompletedOrder && !isOwner)
+  );
   const requestedType = pageParams.initialType as OrderType | undefined;
 
   // Track if user has explicitly confirmed/selected order type in create mode
@@ -75,6 +86,31 @@ export const OrderFormScreen: React.FC = () => {
   }>({ fromClient: [], toClient: [] });
   const [commodityOptions, setCommodityOptions] = useState<Commodity[]>(commodities);
   const [brokerOptions, setBrokerOptions] = useState<Broker[]>(brokers);
+
+  useEffect(() => {
+    if (!editingOrderId) {
+      setOrderLoadState('loaded');
+      setLoadedOrderStatus(null);
+      return;
+    }
+
+    let isCurrent = true;
+    setOrderLoadState('loading');
+    setLoadedOrderStatus(null);
+    orderGet(editingOrderId).then(order => {
+      if (!isCurrent) return;
+      setLoadedOrderStatus(order.status);
+      setOrderLoadState('loaded');
+    }).catch((error: unknown) => {
+      if (!isCurrent) return;
+      setOrderLoadState('failed');
+      showToast(error instanceof Error ? error.message : 'Failed to load order details', 'error');
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [editingOrderId, orderGet]);
 
   useEffect(() => {
     let isCurrent = true;
@@ -313,6 +349,17 @@ export const OrderFormScreen: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isFormReadOnly) {
+      showToast(
+        orderLoadState === 'failed'
+          ? 'Could not verify order status. Please reload before saving.'
+          : orderLoadState === 'loading'
+            ? 'Please wait while order edit permissions are verified.'
+            : 'Only an owner can edit a completed order.',
+        'error'
+      );
+      return;
+    }
     if (!validate()) {
       showToast('Please fix the validation errors in the form', 'error');
       return;
@@ -490,7 +537,24 @@ export const OrderFormScreen: React.FC = () => {
         )}
       </div>
 
+      {isFormReadOnly && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            {orderLoadState === 'loading'
+              ? 'Loading order details and verifying edit permissions...'
+              : orderLoadState === 'failed'
+                ? 'Could not verify this order status. Editing is disabled; cancel and try again.'
+                : 'Only an owner can edit a completed order.'}
+          </p>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} onKeyDown={handleFormEnterKeyDown} className="space-y-4">
+        <fieldset disabled={isFormReadOnly} className="min-w-0 space-y-4 border-0 p-0">
         {/* SECTION 1: ORDER INFORMATION */}
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-4">
           <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2">
@@ -803,6 +867,8 @@ export const OrderFormScreen: React.FC = () => {
           </div>
         </div>
 
+        </fieldset>
+
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
@@ -824,6 +890,7 @@ export const OrderFormScreen: React.FC = () => {
           <button
             type="submit"
             disabled={
+              isFormReadOnly ||
               isSubmitting ||
               isLoadingPurchaseOrderNumber ||
               isLoadingSalesOrderNumber ||

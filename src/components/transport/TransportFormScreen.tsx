@@ -10,6 +10,7 @@ import {
   Truck,
   Building,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import { formatQuantityWithUnit, formatCurrency } from '../../utils/formatters';
 import { DateInput } from '../common/DateInput';
@@ -136,6 +137,16 @@ export const TransportFormScreen: React.FC = () => {
   const [agencyOptions, setAgencyOptions] = useState(transporters);
   const [salesOrders, setSalesOrders] = useState(orders.filter(order => order.type === 'SALES ORDER'));
   const [purchaseOrders, setPurchaseOrders] = useState(orders.filter(order => order.type === 'PURCHASE ORDER'));
+  const [transportLoadState, setTransportLoadState] = useState<'loading' | 'loaded' | 'failed'>(
+    editingTransportId ? 'loading' : 'loaded'
+  );
+  const [loadedTransportStatus, setLoadedTransportStatus] = useState<TransportStatus | null>(null);
+  const [loadedTransportGatepass, setLoadedTransportGatepass] = useState<boolean | null>(null);
+  const isOwner = currentUser?.role === 'OWNER';
+  const isRestrictedTransport = ['PAID', 'DELIVERY', 'FINANCE'].includes(loadedTransportStatus || '');
+  const isFormReadOnly = Boolean(editingTransportId) && (
+    transportLoadState !== 'loaded' || (isRestrictedTransport && !isOwner)
+  );
   const existingItemOrders = existingTransport?.items.flatMap(item => item.orderDetails ? [item.orderDetails] : []) || [];
   const salesOrdersWithExisting = [
     ...salesOrders,
@@ -196,6 +207,34 @@ export const TransportFormScreen: React.FC = () => {
   const salesOrdersForCommodity = salesOrdersWithExisting.filter(order => sameId(order.commodityId, formData.commodityId));
   const purchaseOrdersForCommodity = purchaseOrdersWithExisting.filter(order => sameId(order.commodityId, formData.commodityId));
   const contractOrdersForCommodity = [...salesOrdersForCommodity, ...purchaseOrdersForCommodity];
+
+  useEffect(() => {
+    if (!editingTransportId) {
+      setTransportLoadState('loaded');
+      setLoadedTransportStatus(null);
+      setLoadedTransportGatepass(null);
+      return;
+    }
+
+    let cancelled = false;
+    setTransportLoadState('loading');
+    setLoadedTransportStatus(null);
+    setLoadedTransportGatepass(null);
+    transportGet(editingTransportId).then(transport => {
+      if (cancelled) return;
+      setLoadedTransportStatus(transport.status);
+      setLoadedTransportGatepass(isFlagEnabled(transport.gatepass));
+      setTransportLoadState('loaded');
+    }).catch((error: unknown) => {
+      if (cancelled) return;
+      setTransportLoadState('failed');
+      showToast(error instanceof Error ? error.message : 'Failed to load transport details', 'error');
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [editingTransportId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -644,6 +683,17 @@ export const TransportFormScreen: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isFormReadOnly) {
+      showToast(
+        transportLoadState === 'failed'
+          ? 'Could not verify transport status. Please reload before saving.'
+          : transportLoadState === 'loading'
+            ? 'Please wait while transport edit permissions are verified.'
+            : 'Only an owner can edit a transport with Paid, Delivery, or Finance status.',
+        'error'
+      );
+      return;
+    }
     if (!validate()) {
       showToast('Please fix the errors in the form before saving', 'error');
       return;
@@ -749,11 +799,28 @@ export const TransportFormScreen: React.FC = () => {
         </div>
       </div>
 
+      {isFormReadOnly && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            {transportLoadState === 'loading'
+              ? 'Loading transport details and verifying edit permissions...'
+              : transportLoadState === 'failed'
+                ? 'Could not verify this transport status. Editing is disabled; cancel and try again.'
+                : 'Only an owner can edit a transport with Paid, Delivery, or Finance status.'}
+          </p>
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         onKeyDown={handleFormEnterKeyDown}
         className="space-y-4"
       >
+        <fieldset disabled={isFormReadOnly} className="min-w-0 space-y-4 border-0 p-0">
         {/* SECTION 1: BASIC & VEHICLE INFORMATION */}
         <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-2xs space-y-4">
           <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider border-b border-slate-100 pb-2">
@@ -1055,7 +1122,7 @@ export const TransportFormScreen: React.FC = () => {
                   type="checkbox"
                   checked={formData.anugya}
                   onChange={(e) => setFormData({ ...formData, anugya: e.target.checked })}
-                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 accent-blue-600 focus:ring-blue-600 disabled:opacity-100"
                 />
                 Mandi Anugya / Permit Available
               </label>
@@ -1067,10 +1134,11 @@ export const TransportFormScreen: React.FC = () => {
                   id="transport-gatepass"
                   type="checkbox"
                   checked={formData.gatepass}
+                  disabled={Boolean(editingTransportId) && loadedTransportGatepass === true && !isOwner}
                   onChange={(e) => setFormData({ ...formData, gatepass: e.target.checked })}
                   className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600"
                 />
-                Gate Pass Available
+                Gate Pass Paid
               </label>
             </div>
           </div>
@@ -1335,6 +1403,8 @@ export const TransportFormScreen: React.FC = () => {
           </div>
         </div>
 
+        </fieldset>
+
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
@@ -1346,7 +1416,7 @@ export const TransportFormScreen: React.FC = () => {
           </button>
           <button
             type="submit"
-            disabled={isLoadingBillNumber}
+            disabled={isFormReadOnly || isLoadingBillNumber}
             className="inline-flex items-center gap-2 px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-3.5 h-3.5" />

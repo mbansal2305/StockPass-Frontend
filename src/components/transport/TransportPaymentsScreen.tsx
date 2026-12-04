@@ -265,6 +265,10 @@ export const TransportPaymentsScreen: React.FC = () => {
   const [submittedRows, setSubmittedRows] = useState<Record<string, SubmittedPaymentRow>>({});
   const [pendingEdit, setPendingEdit] = useState<Transport | null>(null);
   const [pendingUnloadCompletion, setPendingUnloadCompletion] = useState<Transport | null>(null);
+  const [pendingGatepassToggle, setPendingGatepassToggle] = useState<{
+    transport: Transport;
+    nextValue: boolean;
+  } | null>(null);
   const [printTransport, setPrintTransport] = useState<Transport | null>(null);
   const [focusedRowId, setFocusedRowId] = useState<string | null>(null);
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
@@ -285,6 +289,7 @@ export const TransportPaymentsScreen: React.FC = () => {
     .filter(client => String(client.type).toUpperCase() === 'MY_FIRM')
     .map(client => ({ id: client.id, name: client.name, city: client.city })));
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingGatepassId, setSavingGatepassId] = useState<string | null>(null);
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -406,7 +411,9 @@ export const TransportPaymentsScreen: React.FC = () => {
 
   const isPendingTab = activeStatus === 'PENDING';
   const isPaidTab = activeStatus === 'PAID';
-  const canManagePaidTransports = currentUser?.role === 'OWNER';
+  const isOwnerOnlyStatusTab = isPaidTab || activeStatus === 'DELIVERY' || activeStatus === 'FINANCE';
+  const canManageOwnerOnlyStatusTransports = currentUser?.role === 'OWNER';
+  const canManageGatepass = currentUser?.role === 'OWNER';
   const commodityMap = useMemo(() => new Map(commodities.map(item => [item.id, item])), [commodities]);
   const clientMap = useMemo(() => new Map(clients.map(item => [item.id, item.name])), [clients]);
   const transporterMap = useMemo(() => new Map(transporters.map(item => [item.id, item.name])), [transporters]);
@@ -518,7 +525,8 @@ export const TransportPaymentsScreen: React.FC = () => {
     { value: 'PENDING' as const, label: 'Pending', active: 'bg-amber-100 text-amber-900 border-amber-300 ring-2 ring-amber-400/30', idle: 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100/60', dot: 'bg-amber-500 border-amber-600' },
     { value: 'DELIVERY' as const, label: 'Delivery', active: 'bg-blue-100 text-blue-900 border-blue-300 ring-2 ring-blue-400/30', idle: 'bg-blue-50 text-blue-800 border-blue-200 hover:bg-blue-100/60', dot: 'bg-blue-500 border-blue-600' },
     { value: 'FINANCE' as const, label: 'Finance', active: 'bg-purple-100 text-purple-900 border-purple-300 ring-2 ring-purple-400/30', idle: 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100/60', dot: 'bg-purple-500 border-purple-600' },
-    { value: 'PAID' as const, label: 'Paid', active: 'bg-emerald-100 text-emerald-900 border-emerald-300 ring-2 ring-emerald-400/30', idle: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/60', dot: 'bg-emerald-500 border-emerald-600' }
+    { value: 'PAID' as const, label: 'Paid', active: 'bg-emerald-100 text-emerald-900 border-emerald-300 ring-2 ring-emerald-400/30', idle: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100/60', dot: 'bg-emerald-500 border-emerald-600' },
+    { value: 'REJECTED' as const, label: 'Rejected', active: 'bg-red-100 text-red-900 border-red-300 ring-2 ring-red-400/30', idle: 'bg-red-50 text-red-800 border-red-200 hover:bg-red-100/60', dot: 'bg-red-500 border-red-600' }
   ];
 
   const validateUnloadDate = (transport: Transport) => {
@@ -532,8 +540,8 @@ export const TransportPaymentsScreen: React.FC = () => {
   };
 
   const savePayment = async (transport: Transport) => {
-    if (isPaidTab && !canManagePaidTransports) {
-      showToast('Only owners and admins can update paid transports.', 'error');
+    if (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports) {
+      showToast('Only owners can update delivery, finance, or paid transports.', 'error');
       return;
     }
     if (!validateUnloadDate(transport)) return;
@@ -628,6 +636,36 @@ export const TransportPaymentsScreen: React.FC = () => {
     }
   };
 
+  const confirmGatepassToggle = async () => {
+    if (!pendingGatepassToggle) return;
+    const { transport } = pendingGatepassToggle;
+    if ((isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)) {
+      showToast(
+        isOwnerOnlyStatusTab
+          ? 'Only owners can edit gate passes in delivery, finance, or paid tabs.'
+          : 'Only owners can mark the gate pass as unpaid.',
+        'error'
+      );
+      setPendingGatepassToggle(null);
+      return;
+    }
+
+    setSavingGatepassId(transport.id);
+    try {
+      const gatepass = await transportsApi.toggleGatepass(transport.id);
+      setServerPage(previous => ({
+        ...previous,
+        results: previous.results.map(item => item.id === transport.id ? { ...item, gatepass } : item)
+      }));
+      setPendingGatepassToggle(null);
+      showToast(`Gate pass ${gatepass ? 'enabled' : 'disabled'} for ${transport.billNumber}.`, 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to update gate pass', 'error');
+    } finally {
+      setSavingGatepassId(null);
+    }
+  };
+
   const getUnloadCompletionStatus = (transport: Transport): TransportStatus =>
     transport.transportType === 'Delivery'
       ? 'DELIVERY'
@@ -703,7 +741,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                 setSearchTerm(event.target.value);
                 setCurrentPageNum(1);
               }}
-              placeholder="Search vehicle #, bill #, mandi anugya, transporter..."
+              placeholder="Search vehicle #, bill #"
               className="w-full rounded-lg border border-slate-200 py-1.5 pl-9 pr-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
           </div>
@@ -878,7 +916,7 @@ export const TransportPaymentsScreen: React.FC = () => {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[2196px] table-fixed text-left text-[11px]">
+        <table className="w-full min-w-[2244px] table-fixed text-left text-[11px]">
           <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase text-slate-500">
             <tr>
               <th className="sticky left-0 top-0 z-40 w-[62px] bg-slate-50 px-1 py-2"></th>
@@ -888,7 +926,8 @@ export const TransportPaymentsScreen: React.FC = () => {
               <th className="sticky left-[282px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route</th>
               <th className="sticky left-[392px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
               <th className="sticky top-0 z-30 w-[90px] bg-slate-50 px-2 py-2 text-right">Rcvd Wt</th>
-              <th className="sticky top-0 z-30 w-[168px] bg-slate-50 px-2 py-2">Unload Date</th>
+              <th className="sticky top-0 z-30 w-[160px] bg-slate-50 px-2 py-2">Unload Date</th>
+              <th className="sticky top-0 z-30 w-[48px] bg-slate-50 px-1 py-2 leading-tight">Gate<br />Pass</th>
               <th className="sticky top-0 z-30 w-[120px] bg-slate-50 px-2 py-2">Agreed Rent</th>
               <th className="sticky top-0 z-30 w-[80px] bg-slate-50 px-2 py-2 text-right">Total Rent</th>
               <th className="sticky top-0 z-30 w-[80px] bg-slate-50 px-2 py-2 text-right">Adv. by Party / Hammali</th>
@@ -905,11 +944,11 @@ export const TransportPaymentsScreen: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
-              <tr><td colSpan={isPendingTab ? 20 : 19} className="py-10 text-center text-xs text-slate-500">Loading transports...</td></tr>
+              <tr><td colSpan={isPendingTab ? 21 : 20} className="py-10 text-center text-xs text-slate-500">Loading transports...</td></tr>
             ) : loadError ? (
-              <tr><td colSpan={isPendingTab ? 20 : 19} className="py-10 text-center text-xs text-red-600">{loadError}</td></tr>
+              <tr><td colSpan={isPendingTab ? 21 : 20} className="py-10 text-center text-xs text-red-600">{loadError}</td></tr>
             ) : filteredTransports.length === 0 ? (
-              <tr><td colSpan={isPendingTab ? 20 : 19} className="py-10 text-center text-xs text-slate-500">No transport payments match these filters.</td></tr>
+              <tr><td colSpan={isPendingTab ? 21 : 20} className="py-10 text-center text-xs text-slate-500">No transport payments match these filters.</td></tr>
             ) : filteredTransports.map(transport => {
               const draft = getDraft(transport);
               const submittedRow = submittedRows[transport.id];
@@ -955,6 +994,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? 'bg-blue-100 hover:bg-blue-100'
                 : isHoveredRow && draft.status === 'FINANCE'
                 ? 'bg-purple-100/60 hover:bg-purple-100/60'
+                : isHoveredRow && draft.status === 'REJECTED'
+                ? 'bg-red-100 hover:bg-red-100'
                 : isHoveredRow
                 ? 'bg-emerald-100/60 hover:bg-emerald-100/60'
                 : draft.status === 'PENDING'
@@ -965,6 +1006,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? 'bg-blue-50/50 hover:bg-blue-100/60'
                 : draft.status === 'FINANCE'
                 ? 'bg-purple-50/50 hover:bg-purple-100/60'
+                : draft.status === 'REJECTED'
+                ? 'bg-red-50/50 hover:bg-red-100/60'
                 : 'bg-emerald-50/50 hover:bg-emerald-100/60';
               const stickyRowColor = isFocusedRow
                 ? 'bg-sky-100'
@@ -976,6 +1019,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? 'bg-blue-100'
                 : isHoveredRow && draft.status === 'FINANCE'
                 ? 'bg-purple-100/60'
+                : isHoveredRow && draft.status === 'REJECTED'
+                ? 'bg-red-100'
                 : isHoveredRow
                 ? 'bg-emerald-100/60'
                 : draft.status === 'PENDING'
@@ -986,6 +1031,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? 'bg-blue-50'
                 : draft.status === 'FINANCE'
                 ? 'bg-purple-50'
+                : draft.status === 'REJECTED'
+                ? 'bg-red-50'
                 : 'bg-emerald-50';
               const stickyRowHoverColor = isFocusedRow
                 ? 'group-hover:bg-sky-100'
@@ -997,6 +1044,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? 'group-hover:bg-blue-100'
                 : draft.status === 'FINANCE'
                 ? 'group-hover:bg-purple-100/60'
+                : draft.status === 'REJECTED'
+                ? 'group-hover:bg-red-100/60'
                 : 'group-hover:bg-emerald-100/60';
               const stickyBackgroundColor = isFocusedRow
                 ? '#e0f2fe'
@@ -1008,6 +1057,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? '#dbeafe'
                 : isHoveredRow && draft.status === 'FINANCE'
                 ? '#f3e8ff'
+                : isHoveredRow && draft.status === 'REJECTED'
+                ? '#fee2e2'
                 : isHoveredRow
                 ? '#d1fae5'
                 : draft.status === 'PENDING'
@@ -1018,6 +1069,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? '#eff6ff'
                 : draft.status === 'FINANCE'
                 ? '#faf5ff'
+                : draft.status === 'REJECTED'
+                ? '#fef2f2'
                 : '#ecfdf5';
               const statusSelectColor = draft.status === 'PENDING'
                 ? 'border-amber-300 bg-amber-50 text-amber-900'
@@ -1027,6 +1080,8 @@ export const TransportPaymentsScreen: React.FC = () => {
                 ? 'border-blue-300 bg-blue-50 text-blue-900'
                 : draft.status === 'FINANCE'
                 ? 'border-purple-300 bg-purple-50 text-purple-900'
+                : draft.status === 'REJECTED'
+                ? 'border-red-300 bg-red-50 text-red-900'
                 : 'border-emerald-300 bg-emerald-50 text-emerald-900';
               return (
                 <tr
@@ -1043,7 +1098,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                 >
                   <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-0 z-20 px-1 py-2 text-center ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex items-center justify-center gap-0.5">
-                    {(!isPaidTab || canManagePaidTransports) && (
+                    {(!isOwnerOnlyStatusTab || canManageOwnerOnlyStatusTransports) && (
                       <button type="button" title="Edit transport" aria-label={`Edit transport ${transport.billNumber}`} onClick={() => setPendingEdit(transport)} className="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-900">
                         <Edit2 className="h-3.5 w-3.5" />
                       </button>
@@ -1149,6 +1204,37 @@ export const TransportPaymentsScreen: React.FC = () => {
                       )}
                     </div>
                   </td>
+                  <td className="px-1 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Gate pass for bill ${transport.billNumber}`}
+                      checked={transport.gatepass === true}
+                      aria-disabled={(isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)}
+                      title={isOwnerOnlyStatusTab && !canManageGatepass
+                        ? 'Only owners can edit gate passes in delivery, finance, or paid tabs'
+                        : transport.gatepass === true && !canManageGatepass
+                          ? 'Only owners can mark the gate pass as unpaid'
+                          : undefined}
+                      disabled={savingGatepassId === transport.id
+                        || (isOwnerOnlyStatusTab && !canManageGatepass)
+                        || (transport.gatepass === true && !canManageGatepass)}
+                      onChange={() => {
+                        if (isOwnerOnlyStatusTab && !canManageGatepass) {
+                          showToast('Only owners can edit gate passes in delivery, finance, or paid tabs.', 'error');
+                          return;
+                        }
+                        if (transport.gatepass === true && !canManageGatepass) {
+                          showToast('Only owners can mark the gate pass as unpaid.', 'error');
+                          return;
+                        }
+                        setPendingGatepassToggle({
+                          transport,
+                          nextValue: transport.gatepass !== true
+                        });
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 accent-blue-600 text-blue-600 disabled:cursor-not-allowed disabled:opacity-100"
+                    />
+                  </td>
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">
                       <div className="inline-flex shrink-0 rounded border border-slate-200 bg-slate-100 p-0.5">
@@ -1176,16 +1262,17 @@ export const TransportPaymentsScreen: React.FC = () => {
                   </td>}
                   <td className="px-2 py-2"><input aria-label="Payment notes" value={draft.notes} onChange={event => updateDraft(transport, { notes: event.target.value })} disabled={disablePendingPaymentFields} className="w-full min-w-[150px] rounded border border-slate-300 px-1.5 py-1 text-[11px] text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
                   <td className="px-0 py-2">
-                    <select value={isPaidTab && !canManagePaidTransports ? transport.status : draft.status} onChange={event => updateDraft(transport, { status: event.target.value as TransportStatus })} disabled={isRestrictedPendingTransport || (isPaidTab && !canManagePaidTransports)} className={`w-[68px] rounded border px-1 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${statusSelectColor}`}>
+                    <select value={isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports ? transport.status : draft.status} onChange={event => updateDraft(transport, { status: event.target.value as TransportStatus })} disabled={isRestrictedPendingTransport || (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports)} className={`w-[68px] rounded border px-1 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${statusSelectColor}`}>
                       <option value="DRAFT">Draft</option>
                       <option value="PENDING">Pending</option>
                       {activeStatus !== 'PENDING' && activeStatus !== 'FINANCE' && activeStatus !== 'PAID' && <option value="DELIVERY">Delivery</option>}
                       {activeStatus !== 'PENDING' && activeStatus !== 'DELIVERY' && activeStatus !== 'PAID' && <option value="FINANCE">Finance</option>}
                       {activeStatus !== 'DELIVERY' && activeStatus !== 'FINANCE' && <option value="PAID">Paid</option>}
+                      {activeStatus !== 'PENDING' && activeStatus !== 'DELIVERY' && activeStatus !== 'FINANCE' && activeStatus !== 'PAID' && <option value="REJECTED">Rejected</option>}
                     </select>
                   </td>
                   <td className="px-0 py-2">
-                    <button type="button" disabled={savingId === transport.id || !hasChanges || isRestrictedPendingTransport || (isPaidTab && !canManagePaidTransports)} onClick={() => void savePayment(transport)} className={`mx-auto block w-[56px] rounded px-1 py-1.5 text-[9px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${submittedRow && !hasChanges ? 'bg-emerald-700 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-700'}`}>
+                    <button type="button" disabled={savingId === transport.id || !hasChanges || isRestrictedPendingTransport || (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports)} onClick={() => void savePayment(transport)} className={`mx-auto block w-[56px] rounded px-1 py-1.5 text-[9px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${submittedRow && !hasChanges ? 'bg-emerald-700 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-700'}`}>
                       {savingId === transport.id ? 'Saving...' : submittedRow && !hasChanges ? 'Submitted' : 'Submit'}
                     </button>
                   </td>
@@ -1266,6 +1353,25 @@ export const TransportPaymentsScreen: React.FC = () => {
           }
         }}
         onCancel={() => setPendingUnloadCompletion(null)}
+      />
+      <ConfirmationModal
+        isOpen={Boolean(pendingGatepassToggle)}
+        title={pendingGatepassToggle?.nextValue ? 'Mark Gate Pass as Paid?' : 'Mark Gate Pass as Unpaid?'}
+        message={pendingGatepassToggle
+          ? (
+            <>
+              Are you sure you want to mark the Gate Pass as{pendingGatepassToggle.nextValue ? ' Paid' : ' Unpaid'} for{' '}
+              <strong>{pendingGatepassToggle.transport.billNumber}</strong>?
+            </>
+          )
+          : ''}
+        confirmLabel={pendingGatepassToggle && savingGatepassId === pendingGatepassToggle.transport.id
+          ? 'Updating...'
+          : pendingGatepassToggle?.nextValue ? 'Mark as Paid' : 'Mark as Unpaid'}
+        variant={pendingGatepassToggle?.nextValue ? 'primary' : 'warning'}
+        disabled={Boolean(savingGatepassId)}
+        onConfirm={() => void confirmGatepassToggle()}
+        onCancel={() => setPendingGatepassToggle(null)}
       />
     </div>
   );

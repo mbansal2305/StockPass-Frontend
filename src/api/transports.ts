@@ -849,6 +849,21 @@ export const transportsApi = {
     await apiClient.patchForm<any>('/transports/unload/upd/', form);
   },
 
+  async toggleGatepass(id: string): Promise<boolean> {
+    const response = await apiClient.patch<any>('/transports/gatepass/toggle/', {
+      id: Number(numericId(id))
+    });
+    const data = response?.data?.data ?? response?.data ?? response;
+    if (response?.success === false || data?.success === false) {
+      throw new Error(data?.message || response?.message || 'Failed to update gate pass');
+    }
+    const gatepass = normalizeFlag(data?.gatepass);
+    if (typeof gatepass !== 'boolean') {
+      throw new Error('The API did not return the updated gate pass status');
+    }
+    return gatepass;
+  },
+
   async updateStatus(id: string, status: TransportStatus): Promise<Transport> {
     const form = new FormData();
     appendValue(form, 'id', numericId(id));

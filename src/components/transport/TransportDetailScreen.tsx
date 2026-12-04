@@ -96,8 +96,8 @@ export const TransportDetailScreen: React.FC = () => {
     );
   }
 
-  const isPaidTransport = transport.status === 'PAID';
-  const canChangeStatus = (!isPaidTransport || isOwner)
+  const isOwnerOnlyStatus = ['PAID', 'DELIVERY', 'FINANCE'].includes(transport.status);
+  const canChangeStatus = (!isOwnerOnlyStatus || isOwner)
     && (!isLabour || transport.status === 'PENDING' || transport.status === 'DELIVERY');
   const comm = commodityMap.get(transport.commodityId);
   const commodityName = comm?.name || transport.commodityName || '-';
@@ -153,7 +153,7 @@ export const TransportDetailScreen: React.FC = () => {
 
   const handleConfirmStatusChange = async () => {
     if (!pendingStatusTarget) return;
-    if (transport.status === 'PAID' && !isOwner) {
+    if (isOwnerOnlyStatus && !isOwner) {
       setPendingStatusTarget(null);
       return;
     }
@@ -168,7 +168,7 @@ export const TransportDetailScreen: React.FC = () => {
   };
 
   const handleEdit = async () => {
-    if (transport.status === 'PAID' && !isOwner) return;
+    if (isOwnerOnlyStatus && !isOwner) return;
     try {
       await transportGet(transport.id);
       navigate('transport-form', { transportId: transport.id, returnTo: 'transport-detail' });
@@ -178,6 +178,7 @@ export const TransportDetailScreen: React.FC = () => {
   };
 
   const handleDeleteConfirm = async () => {
+    if (!isOwner) return;
     try {
       await transportsApi.delete(transport.id);
       await refreshData();
@@ -256,16 +257,16 @@ export const TransportDetailScreen: React.FC = () => {
             Print Bill
           </button>
 
-          {(!isPaidTransport || isOwner) && (
-            <button
-              type="button"
-              onClick={() => void handleEdit()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold shadow-2xs cursor-pointer"
-            >
-              <Edit2 className="w-3.5 h-3.5" />
-              Edit
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => void handleEdit()}
+            disabled={isOwnerOnlyStatus && !isOwner}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold shadow-2xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+            title={isOwnerOnlyStatus && !isOwner ? 'Only an owner can edit this transport' : undefined}
+          >
+            <Edit2 className="w-3.5 h-3.5" />
+            Edit
+          </button>
 
           {isOwner && (
             <button

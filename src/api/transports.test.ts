@@ -62,3 +62,14 @@ test('transport list sends the selected direction filter', async t => {
   assert.equal(post.mock.calls[0].arguments[0], '/transports/lst');
   assert.equal(post.mock.calls[0].arguments[1].direction, 'outward');
 });
+
+test('gate pass toggle sends the transport id and returns the updated value', async t => {
+  const patch = t.mock.method(apiClient, 'patch', async () => ({
+    success: true,
+    data: { id: 123, gatepass: true }
+  }));
+
+  assert.equal(await transportsApi.toggleGatepass('123'), true);
+  assert.equal(patch.mock.calls[0].arguments[0], '/transports/gatepass/toggle/');
+  assert.deepEqual(patch.mock.calls[0].arguments[1], { id: 123 });
+});

@@ -36,6 +36,7 @@ export const OrderDetailScreen: React.FC = () => {
   } = useApp();
 
   const isLabour = currentUser?.role === 'LABOUR';
+  const isOwner = currentUser?.role === 'OWNER';
   const orderId = pageParams.orderId;
   const [order, setOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -160,7 +161,12 @@ export const OrderDetailScreen: React.FC = () => {
   const handleEditOrder = async () => {
     setIsLoadingEdit(true);
     try {
-      await orderGet(order.id);
+      const fetchedOrder = await orderGet(order.id);
+      if (fetchedOrder.status === 'COMPLETED' && !isOwner) {
+        setOrder(fetchedOrder);
+        showToast('Only an owner can edit a completed order', 'error');
+        return;
+      }
       navigate('order-form', { orderId: order.id });
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Failed to load order details', 'error');
@@ -242,8 +248,9 @@ export const OrderDetailScreen: React.FC = () => {
             <button
               type="button"
               onClick={() => void handleEditOrder()}
-              disabled={isLoadingEdit}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold shadow-2xs cursor-pointer"
+              disabled={isLoadingEdit || (order.status === 'COMPLETED' && !isOwner)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 rounded-lg text-xs font-semibold shadow-2xs cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              title={order.status === 'COMPLETED' && !isOwner ? 'Only an owner can edit completed orders' : undefined}
             >
               {isLoadingEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Edit className="w-3.5 h-3.5" />}
               {isLoadingEdit ? 'Loading...' : 'Edit Order'}
