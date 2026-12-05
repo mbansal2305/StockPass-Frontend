@@ -17,7 +17,7 @@ import {
   Layers
 } from 'lucide-react';
 import { OrderProgressBar } from '../common/OrderProgressBar';
-import { formatCurrency, formatQuantityWithUnit, getUnitLabel, formatDate, getDaysRemaining, getTransportStatusBadge } from '../../utils/formatters';
+import { formatCurrency, formatQuantityWithUnit, getUnitLabel, formatDate, formatTime, getDaysRemaining, getTransportStatusBadge } from '../../utils/formatters';
 import { OrderPrintDocument } from './OrderPrintDocument';
 
 export const OrderDetailScreen: React.FC = () => {
@@ -230,8 +230,14 @@ export const OrderDetailScreen: React.FC = () => {
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
               Created by <span className="font-medium text-slate-700">{order.createdBy || '-'}</span>
-              {' '}on {formatDate(order.createdAt.slice(0, 10))}
+              {' '}on {formatDate(order.createdAt.slice(0, 10))} at {formatTime(order.createdAt)}
             </p>
+            {order.updatedBy && (
+              <p className="text-xs text-slate-500">
+                Updated by <span className="font-medium text-slate-700">{order.updatedBy}</span>
+                {' '}on {formatDate(order.updatedAt?.slice(0, 10))} at {formatTime(order.updatedAt)}
+              </p>
+            )}
           </div>
         </div>
 

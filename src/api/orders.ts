@@ -190,7 +190,8 @@ export function transformBackendOrderToFrontend(raw: any): Order {
   const notes = raw.notes || '';
   const createdBy = raw.c_by ?? raw.created_by ?? raw.createdBy;
   const createdAt = String(raw.created_at || raw.createdAt || raw.c_at || raw.contract_date || startDate);
-  const updatedAt = raw.updated_at || raw.updatedAt ? String(raw.updated_at || raw.updatedAt) : undefined;
+  const updatedBy = raw.m_by === null ? undefined : raw.m_by ?? raw.updated_by ?? raw.updatedBy;
+  const updatedAt = raw.m_at ?? raw.updated_at ?? raw.updatedAt;
 
   return {
     id,
@@ -218,7 +219,8 @@ export function transformBackendOrderToFrontend(raw: any): Order {
     notes,
     createdBy: createdBy == null ? undefined : String(createdBy),
     createdAt,
-    updatedAt
+    updatedBy: updatedBy == null ? undefined : String(updatedBy),
+    updatedAt: updatedAt == null ? undefined : String(updatedAt)
   };
 }
 

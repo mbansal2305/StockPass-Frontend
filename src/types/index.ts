@@ -240,6 +240,7 @@ export interface Order {
   notes?: string;
   createdBy?: string;
   createdAt: string;
+  updatedBy?: string;
   updatedAt?: string;
 }
 
@@ -338,6 +339,7 @@ export interface Transport {
   notes?: string;
   createdBy?: string;
   createdAt: string;
+  updatedBy?: string;
   updatedAt?: string;
 }
 

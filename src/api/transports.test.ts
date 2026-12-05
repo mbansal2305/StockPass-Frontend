@@ -1,7 +1,27 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { apiClient } from './client';
-import { transportsApi } from './transports';
+import { transformBackendOrderToFrontend } from './orders';
+import { transformBackendTransport, transportsApi } from './transports';
+
+test('null m_by suppresses update metadata author without falling back to an alias', async t => {
+  const raw = { id: 1, m_by: null, updated_by: 'Other user' };
+  assert.equal(transformBackendOrderToFrontend(raw).updatedBy, undefined);
+  assert.equal(transformBackendTransport(raw).updatedBy, undefined);
+
+  t.mock.method(apiClient, 'get', async () => ({ data: raw }));
+  assert.equal((await transportsApi.getBulk('1')).updatedBy, undefined);
+});
+
+test('update metadata author is retained when present or provided as an alias', async t => {
+  for (const raw of [{ id: 1, m_by: 'Editor' }, { id: 1, updated_by: 'Editor' }]) {
+    assert.equal(transformBackendOrderToFrontend(raw).updatedBy, 'Editor');
+    assert.equal(transformBackendTransport(raw).updatedBy, 'Editor');
+    t.mock.method(apiClient, 'get', async () => ({ data: raw }));
+    assert.equal((await transportsApi.getBulk('1')).updatedBy, 'Editor');
+    t.mock.restoreAll();
+  }
+});
 
 test('transport add, update and get preserve direction', async t => {
   const post = t.mock.method(apiClient, 'postForm', async () => ({ data: { id: 1, direction: 'inward' } }));

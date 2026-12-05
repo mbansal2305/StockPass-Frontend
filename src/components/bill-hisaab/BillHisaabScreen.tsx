@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Building2, Calculator, ChevronDown, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { Building2, Calculator, ChevronDown, Download, Plus, Printer, Search, Trash2, X } from 'lucide-react';
+import { apiClient } from '../../api';
 import { billsApi, BillHisaabOrder, BillHisaabSearchResult } from '../../api/bills';
 import { masterApi, SelectionFirm } from '../../api/master';
 import { Broker } from '../../types';
@@ -22,7 +23,7 @@ interface BillHisaabForm {
   partyName: string;
   firmName: string;
   vehicleNumber: string;
-  billNumber: string;
+  partyBillNumber: string;
   billDate: string;
   brokerName: string;
   billType: string;
@@ -62,10 +63,16 @@ const formatDate = (value: string): string => {
 };
 
 const numberValue = (value: string): number => value.trim() ? Number(value) || 0 : 0;
+const formatDecimalInput = (value: number | string, maximumFractionDigits: number): string => {
+  const numericValue = Number(value);
+  return Number.isFinite(numericValue)
+    ? numericValue.toFixed(maximumFractionDigits).replace(/\.?0+$/, '')
+    : '';
+};
 const displayNumber = (value: number): string =>
   value.toLocaleString('en-IN', { maximumFractionDigits: 2 });
-const pdfFileName = (form: BillHisaabForm): string =>
-  [form.billNumber, form.partyName, form.vehicleNumber]
+const pdfFileName = (form: BillHisaabForm, searchBillNumber: string): string =>
+  [searchBillNumber, form.partyName, form.brokerName]
     .map(value => value.trim().replace(/[<>:"/\\|?*\u0000-\u001f]/g, '').replace(/\s+/g, ' '))
     .filter(Boolean)
     .join('-') || 'Bill-Hisaab';
@@ -86,7 +93,8 @@ const DecimalField: React.FC<{
   onChange: (value: string) => void;
   className?: string;
   selectOnFocus?: boolean;
-}> = ({ label, value, onChange, className = '', selectOnFocus = false }) => (
+  maxFractionDigits?: number;
+}> = ({ label, value, onChange, className = '', selectOnFocus = false, maxFractionDigits }) => (
   <input
     type="text"
     inputMode="decimal"
@@ -95,7 +103,10 @@ const DecimalField: React.FC<{
     onFocus={event => { if (selectOnFocus) event.currentTarget.select(); }}
     onChange={event => {
       const next = event.target.value;
-      if (/^-?\d*(?:\.\d*)?$/.test(next)) onChange(next);
+      if (/^-?\d*(?:\.\d*)?$/.test(next)) {
+        const fraction = next.split('.')[1];
+        if (maxFractionDigits === undefined || !fraction || fraction.length <= maxFractionDigits) onChange(next);
+      }
     }}
     className={`${decimalInputClass} ${className}`}
   />
@@ -116,52 +127,202 @@ const getBillTotals = (form: BillHisaabForm) => {
 const BillHisaabPreview: React.FC<{
   form: BillHisaabForm;
   logo?: string | null;
+  billingFirmId: string;
+  searchBillNumber: string;
   onClose: () => void;
-}> = ({ form, logo, onClose }) => {
+}> = ({ form, logo, billingFirmId, searchBillNumber, onClose }) => {
   const totals = getBillTotals(form);
   const { showToast } = useApp();
-  const filename = `${pdfFileName(form)}.pdf`;
+  const filename = `${pdfFileName(form, searchBillNumber)}.pdf`;
+  const [isSavingPdf, setIsSavingPdf] = useState(false);
+  const [savePdfError, setSavePdfError] = useState('');
+  const [savedPdfPath, setSavedPdfPath] = useState('');
+  const [savePdfStatus, setSavePdfStatus] = useState('');
+  const paperRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const previousTitle = document.title;
-    document.title = pdfFileName(form);
+    document.title = pdfFileName(form, searchBillNumber);
     return () => {
       document.title = previousTitle;
     };
   }, []);
-  const copyFilename = async () => {
+
+  const savePdf = async () => {
+    if (!paperRef.current) {
+      setSavePdfError('Unable to generate the Bill Hisaab PDF.');
+      return;
+    }
+
+    setIsSavingPdf(true);
+    setSavePdfError('');
+    setSavedPdfPath('');
+    setSavePdfStatus('Saving PDF...');
     try {
-      await navigator.clipboard.writeText(filename);
-      showToast('PDF filename copied', 'success');
+      const selectedBillingFirmId = Number(billingFirmId);
+      if (!Number.isSafeInteger(selectedBillingFirmId) || selectedBillingFirmId <= 0) {
+        throw new Error('Unable to save the PDF: invalid billing firm ID.');
+      }
+      if (!form.billDate || !searchBillNumber.trim() || !form.partyName.trim() || !form.brokerName.trim()) {
+        throw new Error('Enter the bill date, party name, and broker name before saving the PDF.');
+      }
+
+      const paper = paperRef.current.cloneNode(true);
+      if (!(paper instanceof HTMLElement)) throw new Error('Unable to prepare the Bill Hisaab preview.');
+      paper.querySelectorAll('.no-print').forEach(element => element.remove());
+      const supportedPaper = document.createElement('div');
+      supportedPaper.className = paper.className;
+      supportedPaper.innerHTML = paper.innerHTML;
+      const supportedTags = new Set([
+        'DIV', 'P', 'SPAN', 'IMG', 'BR',
+        'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD'
+      ]);
+      Array.from(supportedPaper.querySelectorAll('*')).forEach(element => {
+        if (!supportedTags.has(element.tagName)) {
+          const tagName = ['H1', 'H2', 'H3', 'H4', 'DT', 'DD'].includes(element.tagName) ? 'p'
+            : ['STRONG', 'B', 'EM', 'I', 'LABEL'].includes(element.tagName) ? 'span'
+              : 'div';
+          const replacement = document.createElement(tagName);
+          replacement.className = element.getAttribute('class') || '';
+          if (['STRONG', 'B'].includes(element.tagName)) replacement.classList.add('font-bold');
+          if (['EM', 'I'].includes(element.tagName)) replacement.classList.add('italic');
+          while (element.firstChild) replacement.appendChild(element.firstChild);
+          element.replaceWith(replacement);
+          return;
+        }
+
+        const allowedAttributes = element.tagName === 'IMG'
+          ? ['class', 'src', 'alt']
+          : ['TD', 'TH'].includes(element.tagName)
+            ? ['class']
+            : ['class'];
+        Array.from(element.attributes).forEach(attribute => {
+          if (!allowedAttributes.includes(attribute.name.toLowerCase())) element.removeAttribute(attribute.name);
+        });
+      });
+
+      const logoImage = paperRef.current.querySelector('img');
+      const clonedLogo = supportedPaper.querySelector('img');
+      if (logoImage && clonedLogo) {
+        let imageForCanvas: HTMLImageElement | null = logoImage;
+        let logoObjectUrl = '';
+        const logoUrl = logoImage.currentSrc || logoImage.src;
+        try {
+          if (/^https?:\/\//i.test(logoUrl) && new URL(logoUrl).origin !== window.location.origin) {
+            try {
+              const headers = new Headers({ 'ngrok-skip-browser-warning': 'true' });
+              const accessToken = apiClient.getAccessToken();
+              if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+              const response = await fetch(logoUrl, { headers });
+              if (!response.ok) throw new Error(`Logo request failed (${response.status})`);
+              const imageBlob = await response.blob();
+              if (!imageBlob.type.startsWith('image/')) throw new Error('Logo request did not return an image');
+              logoObjectUrl = URL.createObjectURL(imageBlob);
+              imageForCanvas = new Image();
+              imageForCanvas.src = logoObjectUrl;
+              await imageForCanvas.decode();
+            } catch {
+              if (logoObjectUrl) URL.revokeObjectURL(logoObjectUrl);
+              logoObjectUrl = '';
+              clonedLogo.src = logoUrl;
+              imageForCanvas = null;
+            }
+          } else {
+            try {
+              await logoImage.decode();
+            } catch {
+              clonedLogo.src = logoUrl;
+              imageForCanvas = null;
+            }
+          }
+
+          if (imageForCanvas) {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, 256 / Math.max(imageForCanvas.naturalWidth, imageForCanvas.naturalHeight));
+            canvas.width = Math.max(1, Math.round(imageForCanvas.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(imageForCanvas.naturalHeight * scale));
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Unable to prepare the firm logo for the PDF.');
+            context.drawImage(imageForCanvas, 0, 0, canvas.width, canvas.height);
+            try {
+              clonedLogo.src = canvas.toDataURL('image/png');
+            } catch (error) {
+              if (error instanceof Error && error.name === 'SecurityError') clonedLogo.src = logoUrl;
+              else throw error;
+            }
+          }
+        } finally {
+          if (logoObjectUrl) URL.revokeObjectURL(logoObjectUrl);
+        }
+      }
+
+      const styles = Array.from(document.styleSheets)
+        .filter(sheet => !sheet.disabled && (!sheet.href || new URL(sheet.href).origin === window.location.origin))
+        .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText))
+        .join('\n');
+      if (!styles) throw new Error('Unable to load the Bill Hisaab print styles.');
+
+      const uploadController = new AbortController();
+      const uploadTimeout = window.setTimeout(() => uploadController.abort(), 45000);
+      let result: {
+        success?: boolean;
+        message?: string;
+        data?: { file_path?: string };
+      };
+      try {
+        result = await apiClient.post('/documents/', {
+          document_type: 'BillHisaab',
+          billing_firm_id: selectedBillingFirmId,
+          date: form.billDate,
+          file_name: filename,
+          markup: supportedPaper.outerHTML,
+          styles,
+          body_class: document.body.className
+        }, { signal: uploadController.signal });
+      } catch (error) {
+        if (uploadController.signal.aborted) {
+          throw new Error('Saving the PDF timed out. Check your connection and try again.');
+        }
+        throw error;
+      } finally {
+        window.clearTimeout(uploadTimeout);
+      }
+
+      if (result?.success !== true || !result.data?.file_path) {
+        throw new Error(result?.message || 'The server did not confirm that the Bill Hisaab PDF was saved.');
+      }
+      setSavedPdfPath(result.data.file_path);
     } catch (error) {
-      showToast(error instanceof Error ? `Could not copy filename: ${error.message}` : 'Could not copy filename', 'error');
+      setSavePdfError(error instanceof Error ? error.message : 'Failed to save the Bill Hisaab PDF.');
+    } finally {
+      setIsSavingPdf(false);
+      setSavePdfStatus('');
     }
   };
   return (
     <div className="bill-hisaab-print-root fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 p-4 sm:p-8">
-      <article className="bill-hisaab-paper mx-auto max-w-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
+      <article ref={paperRef} className="bill-hisaab-paper mx-auto max-w-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
         <div className="no-print mb-5 flex items-center justify-between border-b border-slate-200 pb-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Bill Hisaab Preview</h2>
-            <div className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
-              <span className="break-all font-mono">{filename}</span>
-              <button
-                type="button"
-                onClick={copyFilename}
-                className="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-sans font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                Copy Filename
-              </button>
-            </div>
+            <p className="mt-1 break-all font-mono text-xs text-slate-600">{filename}</p>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
-              <Printer className="h-4 w-4" /> Save PDF
+              <Printer className="h-4 w-4" /> Print PDF
+            </button>
+            <button type="button" onClick={() => void savePdf()} disabled={isSavingPdf} className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+              <Download className="h-4 w-4" /> {isSavingPdf ? savePdfStatus : 'Save PDF'}
             </button>
             <button type="button" title="Close preview" aria-label="Close bill preview" onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
+        {(savePdfError || savedPdfPath || savePdfStatus) && (
+          <p role={savePdfError ? 'alert' : 'status'} className={`no-print mb-4 text-sm ${savePdfError ? 'text-red-700' : 'text-emerald-700'}`}>
+            {savePdfError || savedPdfPath || savePdfStatus}
+          </p>
+        )}
 
         <header className="mb-4 flex items-center justify-center gap-3 border border-slate-900 px-3 py-2">
           {logo && <img src={logo} alt={`${form.firmName} logo`} className="h-9 w-9 object-contain" />}
@@ -174,7 +335,7 @@ const BillHisaabPreview: React.FC<{
             <InfoRow label="Firm Name" value={form.firmName} />
             <InfoRow label="Broker Name" value={form.brokerName} />
             <InfoRow label="Vehicle No." value={form.vehicleNumber} />
-            <InfoRow label="Bill No." value={form.billNumber} />
+            <InfoRow label="Party Bill No." value={form.partyBillNumber} />
             <InfoRow label="Bill Date" value={formatDate(form.billDate)} />
             <InfoRow label="Type" value={form.billType} />
             <tr>
@@ -184,10 +345,14 @@ const BillHisaabPreview: React.FC<{
             </tr>
             <tr>
               <td className="border border-slate-900 px-2 py-2 text-right">{form.weight || '-'}</td>
-              <td className="border border-slate-900 px-2 py-2 text-right">{form.rate || '-'}</td>
+              <td className="border border-slate-900 px-2 py-2 text-right">{form.rate}</td>
               <td className="border border-slate-900 px-2 py-2 text-right font-semibold">{displayNumber(totals.amount)}</td>
             </tr>
-            <tr><th colSpan={3} className="border border-slate-900 bg-slate-100 px-2 py-2 text-left">Deductions</th></tr>
+            <tr>
+              <th className="bill-hisaab-merge-start border border-slate-900 bg-slate-100 px-2 py-2 text-left">Deductions</th>
+              <th className="bill-hisaab-merge-middle border border-slate-900 bg-slate-100 px-2 py-2" />
+              <th className="bill-hisaab-merge-end border border-slate-900 bg-slate-100 px-2 py-2" />
+            </tr>
             {form.deductions.map(deduction => (
               <tr key={deduction.id}>
                 <td className="border border-slate-900 px-2 py-2 font-medium">{deduction.label}</td>
@@ -196,14 +361,14 @@ const BillHisaabPreview: React.FC<{
               </tr>
             ))}
             <tr className="font-bold">
-              <td className="border border-slate-900 px-2 py-2">Total Deductions</td>
-              <td className="border border-slate-900 px-2 py-2" />
+              <td className="bill-hisaab-merge-start border border-slate-900 px-2 py-2">Total Deductions</td>
+              <td className="bill-hisaab-merge-end border border-slate-900 px-2 py-2" />
               <td className="border border-slate-900 px-2 py-2 text-right">{displayNumber(totals.totalDeductions)}</td>
             </tr>
             <InfoRow label="Extra" value={form.extra} />
             <tr className="font-bold">
-              <td className="border border-slate-900 px-2 py-2">Total Payable</td>
-              <td className="border border-slate-900 px-2 py-2" />
+              <td className="bill-hisaab-merge-start border border-slate-900 px-2 py-2">Total Payable</td>
+              <td className="bill-hisaab-merge-end border border-slate-900 px-2 py-2" />
               <td className="border border-slate-900 px-2 py-2 text-right">{displayNumber(totals.totalPayable)}</td>
             </tr>
             <tr>
@@ -217,7 +382,8 @@ const BillHisaabPreview: React.FC<{
               <td className="border border-slate-900 px-2 py-2 text-right">{form.advanceAmount || ''}</td>
             </tr>
             <tr className="font-bold">
-              <td colSpan={2} className="border border-slate-900 px-2 py-2">Left to be Paid</td>
+              <td className="bill-hisaab-merge-start border border-slate-900 px-2 py-2">Left to be Paid</td>
+              <td className="bill-hisaab-merge-end border border-slate-900 px-2 py-2" />
               <td className="border border-slate-900 px-2 py-2 text-right">{displayNumber(totals.leftToBePaid)}</td>
             </tr>
             <InfoRow label="GST Amount" value={form.gstAmount} />
@@ -231,7 +397,8 @@ const BillHisaabPreview: React.FC<{
 const InfoRow: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <tr>
     <th className="w-2/5 border border-slate-900 px-2 py-2 text-left">{label}</th>
-    <td colSpan={2} className="border border-slate-900 px-2 py-2">{value || ''}</td>
+    <td className="bill-hisaab-merge-start bill-hisaab-merged-value border border-slate-900 px-2 py-2">{value || ''}</td>
+    <td className="bill-hisaab-merge-end border border-slate-900 px-2 py-2" />
   </tr>
 );
 
@@ -241,6 +408,7 @@ export const BillHisaabScreen: React.FC = () => {
   const [brokers, setBrokers] = useState<Broker[]>([]);
   const [firmId, setFirmId] = useState('');
   const [billNumber, setBillNumber] = useState('');
+  const [searchedBillNumber, setSearchedBillNumber] = useState('');
   const [form, setForm] = useState<BillHisaabForm | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
@@ -289,18 +457,20 @@ export const BillHisaabScreen: React.FC = () => {
     setForm(null);
     setShowPreview(false);
     try {
-      const result: BillHisaabSearchResult = await billsApi.search(firmId, billNumber.trim());
+      const searchedNumber = billNumber.trim();
+      const result: BillHisaabSearchResult = await billsApi.search(firmId, searchedNumber);
+      setSearchedBillNumber(searchedNumber);
       setForm({
         partyName: result.from_client ?? '',
         firmName: result.billing_firm || selectedFirm?.name || '',
         vehicleNumber: result.vehicle_no ?? '',
-        billNumber: result.bill_no || billNumber.trim(),
+        partyBillNumber: '',
         billDate: result.bill_date || today(),
         brokerName: '',
         billType: '',
-        weight: String(result.gross_wt ?? ''),
+        weight: formatDecimalInput(result.gross_wt, 2),
         weightUnit: result.gross_wt_unit || '',
-        rate: String(result.rent ?? ''),
+        rate: '',
         orders: result.orders,
         deductions: makeInitialDeductions(),
         extra: '',
@@ -483,7 +653,7 @@ export const BillHisaabScreen: React.FC = () => {
               </div>
             </div>
             <ReadOnlyValue label="Vehicle No." value={form.vehicleNumber} />
-            <ReadOnlyValue label="Bill No." value={form.billNumber} />
+            <EditableText label="Party Bill No." value={form.partyBillNumber} onChange={value => updateForm('partyBillNumber', value)} />
             <EditableDate id="hisaab-bill-date" label="Bill Date (Loading Date)" value={form.billDate} onChange={value => updateForm('billDate', value)} />
             <EditableText label="Type" value={form.billType} onChange={value => updateForm('billType', value)} />
           </div>
@@ -496,7 +666,7 @@ export const BillHisaabScreen: React.FC = () => {
                 <th className="border border-slate-300 px-3 py-2 text-right">Amount</th>
               </tr></thead>
               <tbody><tr>
-                <td className="border border-slate-300 p-1.5"><DecimalField label="Weight" value={form.weight} onChange={value => updateForm('weight', value)} /></td>
+                <td className="border border-slate-300 p-1.5"><DecimalField label="Weight" value={form.weight} onChange={value => updateForm('weight', value)} maxFractionDigits={2} /></td>
                 <td className="border border-slate-300 p-1.5"><DecimalField label="Rate" value={form.rate} onChange={value => updateForm('rate', value)} className="text-right" selectOnFocus /></td>
                 <td className="border border-slate-300 px-3 py-2 text-right font-semibold">{displayNumber(totals.amount)}</td>
               </tr></tbody>
@@ -573,7 +743,13 @@ export const BillHisaabScreen: React.FC = () => {
 
       {showPreview && form && (
         createPortal(
-          <BillHisaabPreview form={form} logo={selectedFirm?.profilePicture} onClose={() => setShowPreview(false)} />,
+          <BillHisaabPreview
+            form={form}
+            logo={selectedFirm?.profilePicture}
+            billingFirmId={firmId}
+            searchBillNumber={searchedBillNumber}
+            onClose={() => setShowPreview(false)}
+          />,
           document.body
         )
       )}

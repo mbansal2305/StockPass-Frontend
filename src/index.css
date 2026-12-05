@@ -29,10 +29,41 @@
 }
 
 .bill-hisaab-table {
+  width: 100%;
+  table-layout: fixed;
   font-size: 12px;
   line-height: 1.25;
   flex: 1;
   min-height: 0;
+}
+
+.bill-hisaab-table tr > :first-child {
+  width: 40%;
+}
+
+.bill-hisaab-table tr > :nth-child(2),
+.bill-hisaab-table tr > :nth-child(3) {
+  width: 30%;
+}
+
+.bill-hisaab-merge-start {
+  border-right-width: 0 !important;
+}
+
+.bill-hisaab-merge-middle {
+  border-left-width: 0 !important;
+  border-right-width: 0 !important;
+}
+
+.bill-hisaab-merge-end {
+  border-left-width: 0 !important;
+}
+
+.bill-hisaab-merged-value {
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+  white-space: nowrap;
 }
 
 .bill-hisaab-paper {

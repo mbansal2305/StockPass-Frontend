@@ -123,6 +123,8 @@ export interface BulkTransportDetail {
   title: string;
   createdBy?: string;
   createdAt?: string;
+  updatedBy?: string;
+  updatedAt?: string;
   loadingDate?: string;
   unloadingDate?: string;
   billNumber?: string;
@@ -331,7 +333,8 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     notes: raw?.notes || '',
     createdBy: raw?.created_by ?? raw?.createdBy ?? raw?.c_by ?? undefined,
     createdAt: String(raw?.created_at ?? raw?.createdAt ?? raw?.c_at ?? new Date().toISOString().slice(0, 10)),
-    updatedAt: raw?.updated_at ?? raw?.updatedAt ?? undefined
+    updatedBy: raw?.m_by === null ? undefined : raw?.m_by ?? raw?.updated_by ?? raw?.updatedBy ?? undefined,
+    updatedAt: raw?.m_at ?? raw?.updated_at ?? raw?.updatedAt ?? undefined
   };
 }
 
@@ -530,6 +533,8 @@ function unwrapBulkTransport(value: any, lookups: TransportLookups): BulkTranspo
     title: String(bulkTransport?.title ?? ''),
     createdBy: bulkTransport?.c_by ?? bulkTransport?.created_by ?? bulkTransport?.createdBy ?? undefined,
     createdAt: String(bulkTransport?.c_at ?? bulkTransport?.created_at ?? bulkTransport?.createdAt ?? ''),
+    updatedBy: bulkTransport?.m_by === null ? undefined : bulkTransport?.m_by ?? bulkTransport?.updated_by ?? bulkTransport?.updatedBy ?? undefined,
+    updatedAt: bulkTransport?.m_at ?? bulkTransport?.updated_at ?? bulkTransport?.updatedAt ?? undefined,
     loadingDate: bulkTransport?.loading_date ?? bulkTransport?.loadingDate ?? undefined,
     unloadingDate: bulkTransport?.unloading_date ?? bulkTransport?.unloadingDate ?? undefined,
     billNumber: bulkTransport?.bill_no ?? bulkTransport?.billNumber ?? undefined,

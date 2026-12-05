@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, Building2, Calendar, Edit2, Layers, Loader2, Tra
 import { useApp } from '../../context/AppContext';
 import { BulkTransportDetail, transportsApi } from '../../api';
 import { TransportStatus } from '../../types';
-import { formatCurrency, formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
+import { formatCurrency, formatDate, formatTime, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 
 const getRateUnitLabel = (unit?: string): string => {
@@ -138,7 +138,10 @@ export const BulkTransportDetailScreen: React.FC = () => {
   const commodityName = commodity?.name || firstTransport?.commodityName;
   const createdBy = bulk.createdBy || firstTransport?.createdBy;
   const createdAt = bulk.createdAt || firstTransport?.createdAt;
+  const updatedBy = bulk.updatedBy;
+  const updatedAt = bulk.updatedAt;
   const createdDate = createdAt?.includes('T') ? createdAt.slice(0, 10) : createdAt;
+  const updatedDate = updatedAt?.includes('T') ? updatedAt.slice(0, 10) : updatedAt;
   const orderRemainingQuantity = order?.remQuantity ?? (order ? order.quantity - order.quantityFulfilled : undefined);
   const orderFromClientName = order
     ? clientMap.get(order.fromClientId)?.name || order.fromClientName || '-'
@@ -165,8 +168,14 @@ export const BulkTransportDetailScreen: React.FC = () => {
             </div>
             <p className="mt-1 text-xs text-slate-500">
               Created by <span className="font-medium text-slate-700">{createdBy || '-'}</span>
-              {' '}on {formatDate(createdDate)}
+              {' '}on {formatDate(createdDate)} at {formatTime(createdAt)}
             </p>
+            {updatedBy && (
+              <p className="text-xs text-slate-500">
+                Updated by <span className="font-medium text-slate-700">{updatedBy}</span>
+                {' '}on {formatDate(updatedDate)} at {formatTime(updatedAt)}
+              </p>
+            )}
           </div>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">

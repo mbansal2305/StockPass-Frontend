@@ -23,6 +23,7 @@ import {
   formatCurrency,
   formatQuantityWithUnit,
   formatDate,
+  formatTime,
   getTransportStatusBadge
 } from '../../utils/formatters';
 
@@ -239,10 +240,18 @@ export const TransportDetailScreen: React.FC = () => {
               <span className="inline-flex items-center rounded border border-sky-200 bg-sky-50 px-1.5 py-0.5 font-mono font-bold text-sky-800">
                 {transport.vehicleNumber}
               </span>
-              <span className="text-xs text-slate-500">
-                Created by <span className="font-medium text-slate-700">{transport.createdBy || '-'}</span>
-                {' '}on {formatDate(transport.createdAt.slice(0, 10))}
-              </span>
+              <div className="text-xs text-slate-500">
+                <p>
+                  Created by <span className="font-medium text-slate-700">{transport.createdBy || '-'}</span>
+                  {' '}on {formatDate(transport.createdAt.slice(0, 10))} at {formatTime(transport.createdAt)}
+                </p>
+                {transport.updatedBy && (
+                  <p>
+                    Updated by <span className="font-medium text-slate-700">{transport.updatedBy}</span>
+                    {' '}on {formatDate(transport.updatedAt?.slice(0, 10))} at {formatTime(transport.updatedAt)}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>

@@ -53,6 +53,17 @@ export function formatDate(dateStr: string | undefined | null): string {
   }
 }
 
+export function formatTime(dateTimeStr: string | undefined | null): string {
+  if (!dateTimeStr || !dateTimeStr.includes('T')) return '-';
+  const date = new Date(dateTimeStr);
+  if (Number.isNaN(date.getTime())) return '-';
+  return date.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
 export function formatShortDate(dateStr: string | undefined | null): string {
   if (!dateStr) return '-';
   try {
