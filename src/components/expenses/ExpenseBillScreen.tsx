@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Printer, ReceiptText, Trash2, X } from 'lucide-react';
+import { Download, Plus, Printer, ReceiptText, Trash2, X } from 'lucide-react';
+import { apiClient } from '../../api';
 import { masterApi, SelectionClient, SelectionFirm } from '../../api/master';
 import { transportsApi } from '../../api/transports';
 import { Transporter } from '../../types';
@@ -152,6 +153,11 @@ const ExpenseBillPreview: React.FC<{
   commodities: Array<{ id: string; name: string; type: string }>;
   onClose: () => void;
 }> = ({ bill, firms, clients, transporters, commodities, onClose }) => {
+  const [isSavingPdf, setIsSavingPdf] = useState(false);
+  const [savePdfError, setSavePdfError] = useState('');
+  const [savedPdfPath, setSavedPdfPath] = useState('');
+  const [savePdfStatus, setSavePdfStatus] = useState('');
+  const paperRef = useRef<HTMLElement | null>(null);
   const firm = firms.find(item => item.id === bill.firmId);
   const client = clients.find(item => item.id === bill.clientId);
   const transporter = transporters.find(item => item.id === bill.transporterId);
@@ -164,23 +170,172 @@ const ExpenseBillPreview: React.FC<{
     ? numericValue(bill.grossWeight) - numericValue(bill.bardanWeight)
     : null;
 
+  const savePdf = async () => {
+    if (!paperRef.current) {
+      setSavePdfError('Unable to generate the expense bill PDF.');
+      return;
+    }
+
+    setIsSavingPdf(true);
+    setSavePdfError('');
+    setSavedPdfPath('');
+    setSavePdfStatus('Saving PDF...');
+
+    try {
+      const billingFirmId = Number(bill.firmId);
+      if (!Number.isSafeInteger(billingFirmId) || billingFirmId <= 0) {
+        throw new Error('Unable to save the PDF: invalid billing firm ID.');
+      }
+      if (!bill.date || !bill.billNumber.trim() || !client?.name || !bill.vehicleNumber.trim()) {
+        throw new Error('Enter the bill date, bill number, party, and vehicle number before saving the PDF.');
+      }
+
+      const paper = paperRef.current.cloneNode(true);
+      if (!(paper instanceof HTMLElement)) throw new Error('Unable to prepare the expense bill.');
+      paper.querySelectorAll('.no-print').forEach(element => element.remove());
+      const supportedPaper = document.createElement('div');
+      supportedPaper.className = paper.className;
+      supportedPaper.innerHTML = paper.innerHTML;
+      const supportedTags = new Set([
+        'DIV', 'P', 'SPAN', 'IMG', 'BR',
+        'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD'
+      ]);
+      Array.from(supportedPaper.querySelectorAll('*')).forEach(element => {
+        if (!supportedTags.has(element.tagName)) {
+          const tagName = ['H1', 'H2', 'H3', 'H4', 'DT', 'DD'].includes(element.tagName) ? 'p'
+            : ['STRONG', 'B', 'EM', 'I', 'LABEL'].includes(element.tagName) ? 'span'
+              : 'div';
+          const replacement = document.createElement(tagName);
+          replacement.className = element.getAttribute('class') || '';
+          if (['STRONG', 'B'].includes(element.tagName)) replacement.classList.add('font-bold');
+          if (['EM', 'I'].includes(element.tagName)) replacement.classList.add('italic');
+          while (element.firstChild) replacement.appendChild(element.firstChild);
+          element.replaceWith(replacement);
+          return;
+        }
+
+        const allowedAttributes = element.tagName === 'IMG'
+          ? ['class', 'src', 'alt']
+          : ['TD', 'TH'].includes(element.tagName)
+            ? ['class', 'colspan', 'rowspan']
+            : ['class'];
+        Array.from(element.attributes).forEach(attribute => {
+          if (!allowedAttributes.includes(attribute.name.toLowerCase())) element.removeAttribute(attribute.name);
+        });
+      });
+      const logo = paperRef.current.querySelector('img');
+      const clonedLogo = supportedPaper.querySelector('img');
+      if (logo && clonedLogo) {
+        await logo.decode();
+        let imageForCanvas: HTMLImageElement | null = logo;
+        let logoObjectUrl = '';
+        const logoUrl = logo.currentSrc || logo.src;
+        try {
+          if (/^https?:\/\//i.test(logoUrl) && new URL(logoUrl).origin !== window.location.origin) {
+            try {
+              const headers = new Headers({ 'ngrok-skip-browser-warning': 'true' });
+              const accessToken = apiClient.getAccessToken();
+              if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+              const response = await fetch(logoUrl, { headers });
+              if (!response.ok) throw new Error(`Logo request failed (${response.status})`);
+              const imageBlob = await response.blob();
+              if (imageBlob.type.includes('text/html')) throw new Error('Logo request returned an HTML page');
+              logoObjectUrl = URL.createObjectURL(imageBlob);
+              imageForCanvas = new Image();
+              imageForCanvas.src = logoObjectUrl;
+              await imageForCanvas.decode();
+            } catch {
+              if (logoObjectUrl) URL.revokeObjectURL(logoObjectUrl);
+              logoObjectUrl = '';
+              clonedLogo.src = logoUrl;
+              imageForCanvas = null;
+            }
+          }
+
+          if (imageForCanvas) {
+            const canvas = document.createElement('canvas');
+            const scale = Math.min(1, 256 / Math.max(imageForCanvas.naturalWidth, imageForCanvas.naturalHeight));
+            canvas.width = Math.max(1, Math.round(imageForCanvas.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(imageForCanvas.naturalHeight * scale));
+            const context = canvas.getContext('2d');
+            if (!context) throw new Error('Unable to prepare the firm logo for the PDF.');
+            context.drawImage(imageForCanvas, 0, 0, canvas.width, canvas.height);
+            clonedLogo.src = canvas.toDataURL('image/png');
+          }
+        } finally {
+          if (logoObjectUrl) URL.revokeObjectURL(logoObjectUrl);
+        }
+      }
+
+      const styles = Array.from(document.styleSheets)
+        .filter(sheet => !sheet.disabled && (!sheet.href || new URL(sheet.href).origin === window.location.origin))
+        .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText))
+        .join('\n');
+      if (!styles) throw new Error('Unable to load the expense bill print styles.');
+
+      const uploadController = new AbortController();
+      const uploadTimeout = window.setTimeout(() => uploadController.abort(), 45000);
+      let result: {
+        success?: boolean;
+        message?: string;
+        data?: { file_path?: string };
+      };
+      try {
+        result = await apiClient.post('/documents/', {
+          document_type: 'Expenses',
+          billing_firm_id: billingFirmId,
+          date: bill.date,
+          file_name: `${bill.billNumber.trim()}-${client.name.trim()}-${bill.vehicleNumber.trim()}.pdf`,
+          markup: supportedPaper.outerHTML,
+          styles,
+          body_class: document.body.className
+        }, { signal: uploadController.signal });
+      } catch (error) {
+        if (uploadController.signal.aborted) {
+          throw new Error('Saving the PDF timed out. Check your connection and try again.');
+        }
+        throw error;
+      } finally {
+        window.clearTimeout(uploadTimeout);
+      }
+
+      if (result?.success !== true || !result.data?.file_path) {
+        throw new Error(result?.message || 'The server did not confirm that the expense bill PDF was saved.');
+      }
+      setSavedPdfPath(result.data.file_path);
+    } catch (error) {
+      setSavePdfError(error instanceof Error ? error.message : 'Failed to save the expense bill PDF.');
+    } finally {
+      setIsSavingPdf(false);
+      setSavePdfStatus('');
+    }
+  };
+
   return (
     <div className="expense-bill-print-root fixed inset-0 z-50 overflow-y-auto bg-slate-950/50 p-4 sm:p-8">
-      <article className="expense-bill-paper mx-auto max-w-5xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
+      <article ref={paperRef} className="expense-bill-paper mx-auto max-w-5xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-8">
         <div className="no-print mb-5 flex items-center justify-between border-b border-slate-200 pb-4">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">Expense bill preview</h2>
-            <p className="mt-1 text-xs text-slate-500">Use Save PDF and choose a destination in the print dialog.</p>
+            <p className="mt-1 text-xs text-slate-500">Use Print PDF to open the print dialog, or Save PDF to save the bill.</p>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
-              <Printer className="h-4 w-4" /> Save PDF
+              <Printer className="h-4 w-4" /> Print PDF
+            </button>
+            <button type="button" onClick={() => void savePdf()} disabled={isSavingPdf} className="inline-flex items-center gap-2 rounded-md bg-blue-600 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60">
+              <Download className="h-4 w-4" /> {isSavingPdf ? savePdfStatus : 'Save PDF'}
             </button>
             <button type="button" title="Close preview" aria-label="Close bill preview" onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900">
               <X className="h-4 w-4" />
             </button>
           </div>
         </div>
+        {(savePdfError || savedPdfPath || savePdfStatus) && (
+          <p role={savePdfError ? 'alert' : 'status'} className={`no-print mb-4 text-sm ${savePdfError ? 'text-red-700' : 'text-emerald-700'}`}>
+            {savePdfError || savedPdfPath || savePdfStatus}
+          </p>
+        )}
 
         <header className="mb-5 flex flex-col items-center justify-center border-b-2 border-slate-900 pb-4">
           <div className="flex max-w-full items-center justify-center gap-3">
@@ -238,7 +393,8 @@ const ExpenseBillPreview: React.FC<{
               );
             })}
             <tr className="font-bold">
-              <td className="border border-slate-700 px-2 py-2" colSpan={2}>Total</td>
+              <td className="border border-slate-700 px-2 py-2">Total</td>
+              <td className="border border-slate-700 px-2 py-2" />
               <td className="border border-slate-700 px-2 py-2 text-right">{displayNumber(totalBags, 0)}</td>
               <td className="border border-slate-700 px-2 py-2 text-right">{displayNumber(totalNetWeight)}</td>
               <td className="border border-slate-700 px-2 py-2">Total Amount:</td>
