@@ -124,8 +124,8 @@
   .gate-pass-paper {
     display: flex !important;
     flex-direction: column !important;
-    width: 53.98mm !important;
-    height: 85.6mm !important;
+    width: 85.6mm !important;
+    height: 53.98mm !important;
     margin: 0 !important;
     padding: 3mm !important;
     border-radius: 0 !important;
@@ -136,53 +136,81 @@
 
   .gate-pass-print-content {
     display: block !important;
-    width: 53.98mm !important;
+    width: 85.6mm !important;
     max-width: none !important;
     min-height: 0 !important;
     margin: 0 !important;
   }
 
-  .gate-pass-paper header > div {
-    width: 10mm !important;
-    height: 10mm !important;
-  }
-
-  .gate-pass-paper header {
+  .gate-pass-firm-header {
     gap: 2mm !important;
-    padding-bottom: 2mm !important;
   }
 
-  .gate-pass-paper h1 {
+  .gate-pass-firm-logo {
+    width: 8mm !important;
+    height: 8mm !important;
+  }
+
+  .gate-pass-firm-name {
     font-size: 8pt !important;
-    line-height: 1.1 !important;
-    overflow-wrap: anywhere !important;
+    text-align: left !important;
   }
 
-  .gate-pass-paper h2 {
-    padding-block: 2mm !important;
-    font-size: 11pt !important;
+  .gate-pass-firm-city {
+    font-size: 6pt !important;
   }
 
-  .gate-pass-paper dl > div {
-    gap: 2mm !important;
+  .gate-pass-banner {
+    margin-top: 1mm !important;
     padding-block: 1mm !important;
-  }
-
-  .gate-pass-paper dt {
-    font-size: 8pt !important;
-    line-height: 1.1 !important;
-  }
-
-  .gate-pass-paper dd {
     font-size: 9pt !important;
-    line-height: 1.1 !important;
+    background-color: #000 !important;
+    color: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
-  .gate-pass-paper p {
-    margin-top: auto !important;
-    padding-top: 2mm !important;
+  .gate-pass-pass-info {
+    margin-top: 1mm !important;
     font-size: 7pt !important;
-    line-height: 1.1 !important;
+  }
+
+  .gate-pass-vehicle {
+    margin-top: 0.5mm !important;
+    padding-bottom: 1.5mm !important;
+  }
+
+  .gate-pass-vehicle-number {
+    font-size: 17pt !important;
+  }
+
+  .gate-pass-details {
+    padding-block: 1.5mm !important;
+    font-size: 7pt !important;
+  }
+
+  .gate-pass-remarks {
+    flex: 0 0 auto !important;
+    max-height: 10mm !important;
+    overflow: hidden !important;
+    padding-top: 1mm !important;
+  }
+
+  .gate-pass-remarks p {
+    font-size: 7pt !important;
+    line-height: 1.2 !important;
+  }
+
+  .gate-pass-remarks-text {
+    max-height: 7mm !important;
+    overflow: hidden !important;
+    overflow-wrap: anywhere !important;
+    word-break: break-word !important;
+  }
+
+  .gate-pass-footer {
+    padding-top: 1mm !important;
+    font-size: 6pt !important;
   }
 
   .expense-bill-print-root {
@@ -342,9 +370,9 @@
 }
 
 .gate-pass-paper {
-  width: min(300px, calc(100vw - 32px));
-  aspect-ratio: 53.98 / 85.6;
-  padding: 18px;
+  width: min(460px, calc(100vw - 32px));
+  aspect-ratio: 85.6 / 53.98;
+  padding: 14px;
   box-sizing: border-box;
   border-radius: 12px;
 }

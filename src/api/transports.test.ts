@@ -42,8 +42,8 @@ test('transport list preserves inward and outward directions from the API', asyn
       total: 2,
       total_pages: 1,
       results: [
-        { id: 1, bill_no: 'IN-1', direction: 'inward', billing_firm: { id: 3, name: 'Billing Firm', image_url: 'https://example.com/firm.png' } },
-        { id: 2, bill_no: 'OUT-1', direction: 'outward' }
+        { id: 1, bill_no: 'IN-1', direction: 'inward', billing_firm: { id: 3, name: 'Billing Firm', city: 'Neemuch', image_url: 'https://example.com/firm.png' } },
+        { id: 2, bill_no: 'OUT-1', direction: 'outward', image_url: 'http://localhost:8000/media/profile_picture/firm.png' }
       ]
     }
   }));
@@ -51,6 +51,8 @@ test('transport list preserves inward and outward directions from the API', asyn
   const result = await transportsApi.listPaginated();
   assert.deepEqual(result.results.map(transport => transport.direction), ['inward', 'outward']);
   assert.equal(result.results[0].billingFirmImageUrl, 'https://example.com/firm.png');
+  assert.equal(result.results[0].billingFirmCity, 'Neemuch');
+  assert.equal(result.results[1].billingFirmImageUrl, 'http://localhost:8000/media/profile_picture/firm.png');
 });
 
 test('transport list sends the selected direction filter', async t => {

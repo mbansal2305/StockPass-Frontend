@@ -270,6 +270,8 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
       email: rawTransporterBank.email
     }
     : null;
+  const billingFirmId = relationId(raw?.billing_firm_id ?? raw?.billingFirmId ?? raw?.billing_firm, lookups.clients);
+  const billingFirm = lookups.clients?.find(client => client.id === billingFirmId);
 
   return {
     id: String(raw?.id ?? raw?.pk ?? ''),
@@ -278,10 +280,13 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     fromClientCount: Number(raw?.from_client_nos ?? raw?.fromClientNos ?? 0),
     billNumber: String(raw?.bill_no ?? raw?.bill_number ?? raw?.billNumber ?? ''),
     direction: normalizeDirection(raw?.direction),
-    billingFirmId: relationId(raw?.billing_firm_id ?? raw?.billingFirmId ?? raw?.billing_firm, lookups.clients),
+    billingFirmId,
     billingFirmName: relationName(raw?.billing_firm) ?? raw?.billing_firm_name ?? raw?.billingFirmName ?? undefined,
+    billingFirmCity: raw?.billing_firm?.city ?? raw?.billing_firm_city ?? billingFirm?.city ?? undefined,
     billingFirmImageUrl: raw?.billing_firm?.image_url ?? raw?.billing_firm?.imageUrl
-      ?? raw?.billing_firm_image_url ?? raw?.billingFirmImageUrl ?? null,
+      ?? raw?.billing_firm?.profile_picture ?? raw?.billing_firm?.image
+      ?? raw?.billingFirm?.image_url ?? raw?.billingFirm?.imageUrl
+      ?? raw?.billing_firm_image_url ?? raw?.billingFirmImageUrl ?? raw?.image_url ?? null,
     commodityId: relationId(raw?.commodity_id ?? raw?.commodityId ?? raw?.commodity, lookups.commodities),
     commodityName: relationName(raw?.commodity) ?? raw?.commodity_name ?? raw?.commodityName ?? undefined,
     commodityType: raw?.commodity_type ?? raw?.commodityType ?? undefined,

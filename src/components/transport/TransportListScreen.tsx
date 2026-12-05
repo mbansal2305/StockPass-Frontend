@@ -734,7 +734,6 @@ export const TransportListScreen: React.FC = () => {
                     Bill <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Gate Pass</th>
                 <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">Vehicle No</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Commodity</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Route (To / From)</th>
@@ -749,6 +748,7 @@ export const TransportListScreen: React.FC = () => {
                     Unload Date <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Gate Pass</th>
                 {/* <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Status</th> */}
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Actions</th>
               </tr>
@@ -904,32 +904,6 @@ export const TransportListScreen: React.FC = () => {
                         </div>
                       </td>
 
-                      {/* Gate Pass */}
-                      <td className="px-4 py-3 whitespace-nowrap">
-                        {t.bulkTransport ? (
-                          <span className="text-slate-400">—</span>
-                        ) : (
-                          <div className="inline-flex items-center gap-2">
-                            <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
-                              t.gatepass === true
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-slate-200 bg-slate-50 text-slate-500'
-                            }`}>
-                              {t.gatepass === true ? 'Paid' : 'Unpaid'}
-                            </span>
-                            <button
-                              type="button"
-                              title="Print gate pass"
-                              aria-label={`Print gate pass for ${t.billNumber}`}
-                              onClick={() => setGatePassTransport(t)}
-                              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                            >
-                              <Printer className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-
                       {/* Vehicle Number */}
                       <td className="w-[140px] max-w-[140px] px-4 py-3 font-mono font-bold text-slate-900">
                         {t.bulkTransport ? `${t.vehicleCount ?? 0} Vehicles` : t.vehicleNumber}
@@ -1002,6 +976,32 @@ export const TransportListScreen: React.FC = () => {
                       {/* Unload Date */}
                       <td className="px-4 py-3 text-slate-600 tabular-nums whitespace-nowrap">
                         {formatTransportListDate(t.unloadDate)}
+                      </td>
+
+                      {/* Gate Pass */}
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        {t.bulkTransport ? (
+                          <span className="text-slate-400">—</span>
+                        ) : (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              title="Print gate pass"
+                              aria-label={`Print gate pass for ${t.billNumber}`}
+                              onClick={() => setGatePassTransport(t)}
+                              className="rounded p-1 text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                            >
+                              <Printer className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
+                              t.gatepass === true
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                : 'border-slate-200 bg-slate-50 text-slate-500'
+                            }`}>
+                              {t.gatepass === true ? 'Paid' : 'Unpaid'}
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       {/* Status TODO */}
