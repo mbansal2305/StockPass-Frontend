@@ -8,8 +8,11 @@ import {
   Broker,
   Transporter,
   Order,
+  OrderType,
   OrderStatus,
   Transport,
+  TransportDirection,
+  TransportStatus,
   UserRole,
   MasterEntityType,
   OrderListSchema,
@@ -56,6 +59,50 @@ type NamedEntity = { id: string; name: string };
 type NavigationAction = () => void | Promise<void>;
 type NavigationGuard = (proceed: NavigationAction) => boolean;
 
+export interface OrderListFilterState {
+  searchTerm: string;
+  typeFilter: OrderType;
+  statusFilter: string;
+  contractDateFrom: string;
+  contractDateTo: string;
+  datePreset: 'all' | 'month' | 'three-months' | 'six-months' | 'range';
+  commodityFilter: string[];
+  firmFilter: string[];
+  partyFilter: string[];
+  brokerFilter: string[];
+}
+
+export interface TransportListFilterState {
+  activeTab: TransportStatus | 'ALL';
+  directionFilter: TransportDirection;
+  searchTerm: string;
+  commodityFilter: string[];
+  transporterFilter: string[];
+  billingFirmFilter: string[];
+  fromPartyFilter: string[];
+  toPartyFilter: string[];
+  transportTypeFilter: '' | 'normal' | 'delivery' | 'finance';
+  brokerFilter: string[];
+  datePreset: 'all' | 'month' | 'three-months' | 'six-months' | 'range';
+  loadingDateFrom: string;
+  loadingDateTo: string;
+}
+
+export interface TransportPaymentsFilterState {
+  activeStatus: TransportStatus | 'ALL';
+  searchTerm: string;
+  commodityFilter: string[];
+  transporterFilter: string[];
+  billingFirmFilter: string[];
+  fromPartyFilter: string[];
+  toPartyFilter: string[];
+  transportTypeFilter: '' | 'normal' | 'delivery' | 'finance';
+  brokerFilter: string[];
+  datePreset: 'all' | 'month' | 'three-months' | 'six-months' | 'range';
+  loadingDateFrom: string;
+  loadingDateTo: string;
+}
+
 const resolveOrderRelationId = (value: string, entities: NamedEntity[]): string => {
   if (!value) return '';
   const normalizedValue = value.trim().toLowerCase();
@@ -86,6 +133,12 @@ interface AppContextType {
   currentPage: NavigationPage;
   pageParams: Record<string, any>;
   navigate: (page: NavigationPage, params?: Record<string, any>) => void;
+  orderListFilterState: OrderListFilterState | null;
+  setOrderListFilterState: React.Dispatch<React.SetStateAction<OrderListFilterState | null>>;
+  transportListFilterState: TransportListFilterState | null;
+  setTransportListFilterState: React.Dispatch<React.SetStateAction<TransportListFilterState | null>>;
+  transportPaymentsFilterState: TransportPaymentsFilterState | null;
+  setTransportPaymentsFilterState: React.Dispatch<React.SetStateAction<TransportPaymentsFilterState | null>>;
   setNavigationGuard: (guard: NavigationGuard | null) => void;
 
   // Master Data Tabs
@@ -149,6 +202,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentPage, setCurrentPage] = useState<NavigationPage>('dashboard');
   const [pageParams, setPageParams] = useState<Record<string, any>>({});
+  const [orderListFilterState, setOrderListFilterState] = useState<OrderListFilterState | null>(null);
+  const [transportListFilterState, setTransportListFilterState] = useState<TransportListFilterState | null>(null);
+  const [transportPaymentsFilterState, setTransportPaymentsFilterState] = useState<TransportPaymentsFilterState | null>(null);
   const [masterDataTab, setMasterDataTab] = useState<'commodities' | 'clients' | 'brokers' | 'transporters'>('commodities');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isBackendConnected, setIsBackendConnected] = useState<boolean>(true);
@@ -303,6 +359,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     const handleAuthExpired = () => {
       setCurrentUser(null);
+      setOrderListFilterState(null);
+      setTransportListFilterState(null);
+      setTransportPaymentsFilterState(null);
       showToast('Session expired. Please log in again.', 'error');
     };
     window.addEventListener('api:auth_expired', handleAuthExpired);
@@ -354,6 +413,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const res = await authApi.login(username, pass);
       if (res.user) {
         storage.setCurrentUser(res.user);
+        setOrderListFilterState(null);
+        setTransportListFilterState(null);
+        setTransportPaymentsFilterState(null);
         setCurrentUser(res.user);
         setIsBackendConnected(true);
         await refreshData();
@@ -371,6 +433,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         // Fallback to local authentication so user can still test/use app offline
         const localRes = storage.authenticate(username, pass);
         if (localRes.user) {
+          setOrderListFilterState(null);
+          setTransportListFilterState(null);
+          setTransportPaymentsFilterState(null);
           setCurrentUser(localRes.user);
           setIsBackendConnected(false);
           await refreshData();
@@ -389,6 +454,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const proceed = async () => {
       await authApi.logout();
       setCurrentUser(null);
+      setOrderListFilterState(null);
+      setTransportListFilterState(null);
+      setTransportPaymentsFilterState(null);
       showToast('Logged out successfully', 'info');
     };
     if (navigationGuard.current && !navigationGuard.current(proceed)) return;
@@ -689,6 +757,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentPage,
         pageParams,
         navigate,
+        orderListFilterState,
+        setOrderListFilterState,
+        transportListFilterState,
+        setTransportListFilterState,
+        transportPaymentsFilterState,
+        setTransportPaymentsFilterState,
         setNavigationGuard,
         masterDataTab,
         setMasterDataTab,

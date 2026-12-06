@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
-import { useApp } from '../../context/AppContext';
+import { OrderListFilterState, useApp } from '../../context/AppContext';
 import { Broker, Commodity, Order, OrderType, OrderStatus, OrderListSchema } from '../../types';
 import {
   Search,
@@ -85,6 +85,8 @@ export const OrderListScreen: React.FC = () => {
     navigate,
     mobileMenuOpen,
     pageParams,
+    orderListFilterState,
+    setOrderListFilterState,
     orderDelete,
     orderGet,
     orderUpdateNotes,
@@ -96,23 +98,27 @@ export const OrderListScreen: React.FC = () => {
   const isLabour = currentUser?.role === 'LABOUR';
 
   // Filters & Search
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(() => orderListFilterState?.searchTerm ?? '');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState<OrderType>(
-    pageParams.orderType === 'PURCHASE ORDER' ? 'PURCHASE ORDER' : 'SALES ORDER'
+    orderListFilterState?.typeFilter ??
+      (pageParams.orderType === 'PURCHASE ORDER' ? 'PURCHASE ORDER' : 'SALES ORDER')
   );
-  const [statusFilter, setStatusFilter] = useState<string>(pageParams.statusFilter || 'PENDING');
-  const [contractDateFrom, setContractDateFrom] = useState('');
-  const [contractDateTo, setContractDateTo] = useState('');
-  const [datePreset, setDatePreset] = useState<DatePreset>('all');
-  const [commodityFilter, setCommodityFilter] = useState<string[]>([]);
-  const [firmFilter, setFirmFilter] = useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = useState<string>(
+    orderListFilterState?.statusFilter ?? pageParams.statusFilter ?? 'PENDING'
+  );
+  const [contractDateFrom, setContractDateFrom] = useState(() => orderListFilterState?.contractDateFrom ?? '');
+  const [contractDateTo, setContractDateTo] = useState(() => orderListFilterState?.contractDateTo ?? '');
+  const [datePreset, setDatePreset] = useState<DatePreset>(() => orderListFilterState?.datePreset ?? 'all');
+  const [commodityFilter, setCommodityFilter] = useState<string[]>(() => orderListFilterState?.commodityFilter ?? []);
+  const [firmFilter, setFirmFilter] = useState<string[]>(() => orderListFilterState?.firmFilter ?? []);
   const [partyFilter, setPartyFilter] = useState<string[]>(() => {
+    if (orderListFilterState) return orderListFilterState.partyFilter;
     const partyId = pageParams.partyFilter || pageParams.clientFilter;
     return partyId ? [String(partyId)] : [];
   });
-  const [brokerFilter, setBrokerFilter] = useState<string[]>([]);
+  const [brokerFilter, setBrokerFilter] = useState<string[]>(() => orderListFilterState?.brokerFilter ?? []);
   const [filterOptions, setFilterOptions] = useState<{
     firms: SelectionFirm[];
     clients: SelectionClient[];
@@ -121,6 +127,34 @@ export const OrderListScreen: React.FC = () => {
   }>({ firms: [], clients: [], commodities: [], brokers: [] });
   const [sortField, setSortField] = useState<SortField | null>(null);
   const [sortAsc, setSortAsc] = useState<boolean>(false);
+
+  useEffect(() => {
+    const filters: OrderListFilterState = {
+      searchTerm,
+      typeFilter,
+      statusFilter,
+      contractDateFrom,
+      contractDateTo,
+      datePreset,
+      commodityFilter,
+      firmFilter,
+      partyFilter,
+      brokerFilter
+    };
+    setOrderListFilterState(filters);
+  }, [
+    searchTerm,
+    typeFilter,
+    statusFilter,
+    contractDateFrom,
+    contractDateTo,
+    datePreset,
+    commodityFilter,
+    firmFilter,
+    partyFilter,
+    brokerFilter,
+    setOrderListFilterState
+  ]);
 
   // Pagination
   const [currentPageNum, setCurrentPageNum] = useState(1);
@@ -281,10 +315,10 @@ export const OrderListScreen: React.FC = () => {
     }
   };
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setSearchTerm('');
     setTypeFilter('SALES ORDER');
-    setStatusFilter('ALL');
+    setStatusFilter('PENDING');
     setContractDateFrom('');
     setContractDateTo('');
     setDatePreset('all');
@@ -293,7 +327,7 @@ export const OrderListScreen: React.FC = () => {
     setPartyFilter([]);
     setBrokerFilter([]);
     setCurrentPageNum(1);
-  };
+  }, []);
 
   const handleDatePresetChange = (preset: DatePreset) => {
     setDatePreset(preset);
@@ -382,6 +416,9 @@ export const OrderListScreen: React.FC = () => {
           event.preventDefault();
           openOrderForm(key === 'p' ? 'PURCHASE ORDER' : 'SALES ORDER');
         }
+      } else if (key === 'x') {
+        event.preventDefault();
+        handleResetFilters();
       } else if (key === 'p' || key === 's') {
         event.preventDefault();
         setTypeFilter(key === 'p' ? 'PURCHASE ORDER' : 'SALES ORDER');
@@ -402,7 +439,7 @@ export const OrderListScreen: React.FC = () => {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [showTypeSelectModal, deleteOrderTarget, openActionMenuId, mobileMenuOpen, isLabour, openOrderForm, filtersCollapsed]);
+  }, [showTypeSelectModal, deleteOrderTarget, openActionMenuId, mobileMenuOpen, isLabour, openOrderForm, filtersCollapsed, handleResetFilters]);
 
   useLayoutEffect(() => {
     if (filtersCollapsed || !focusPartyFilterAfterExpand.current) return;
@@ -544,15 +581,16 @@ export const OrderListScreen: React.FC = () => {
               />
             </div>
 
-            {(searchTerm || statusFilter !== 'ALL' || contractDateFrom || contractDateTo || commodityFilter.length > 0 || firmFilter.length > 0 || partyFilter.length > 0 || brokerFilter.length > 0) && (
+            {(searchTerm || typeFilter !== 'SALES ORDER' || statusFilter !== 'PENDING' || datePreset !== 'all' || contractDateFrom || contractDateTo || commodityFilter.length > 0 || firmFilter.length > 0 || partyFilter.length > 0 || brokerFilter.length > 0) && (
               <button
                 type="button"
                 onClick={handleResetFilters}
+                aria-keyshortcuts="X"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg shrink-0"
-                title="Clear all filters"
+                title="Clear all filters (X)"
               >
                 <FilterX className="w-3.5 h-3.5" />
-                Clear
+                Clear filters
               </button>
             )}
           </div>

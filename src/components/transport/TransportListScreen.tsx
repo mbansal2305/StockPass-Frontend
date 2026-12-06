@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useMemo, useLayoutEffect, useRef } from 'react';
-import { useApp } from '../../context/AppContext';
+import React, { useState, useEffect, useMemo, useLayoutEffect, useRef, useCallback } from 'react';
+import { TransportListFilterState, useApp } from '../../context/AppContext';
 import { Broker, Transport, TransportDirection, TransportStatus, Transporter } from '../../types';
 import { PaginatedTransportsResult, transportsApi } from '../../api';
 import { masterApi } from '../../api/master';
@@ -110,6 +110,8 @@ export const TransportListScreen: React.FC = () => {
     navigate,
     mobileMenuOpen,
     pageParams,
+    transportListFilterState,
+    setTransportListFilterState,
     clients,
     commodities,
     orders,
@@ -124,22 +126,26 @@ export const TransportListScreen: React.FC = () => {
   const validStatuses: TransportStatus[] = ['DRAFT', 'PENDING', 'DELIVERY', 'FINANCE', 'PAID', 'REJECTED'];
   const initialStatus = String(pageParams.statusFilter || 'PENDING').toUpperCase() as TransportStatus;
   const [activeTab, setActiveTab] = useState<TransportStatus | 'ALL'>(
-    validStatuses.includes(initialStatus) ? initialStatus : 'PENDING'
+    () => transportListFilterState?.activeTab ?? (validStatuses.includes(initialStatus) ? initialStatus : 'PENDING')
   );
-  const [directionFilter, setDirectionFilter] = useState<TransportDirection>('outward');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [directionFilter, setDirectionFilter] = useState<TransportDirection>(
+    () => transportListFilterState?.directionFilter ?? 'outward'
+  );
+  const [searchTerm, setSearchTerm] = useState(() => transportListFilterState?.searchTerm ?? '');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [commodityFilter, setCommodityFilter] = useState<string[]>([]);
-  const [transporterFilter, setTransporterFilter] = useState<string[]>([]);
-  const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>([]);
-  const [fromPartyFilter, setFromPartyFilter] = useState<string[]>([]);
-  const [toPartyFilter, setToPartyFilter] = useState<string[]>([]);
-  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>('');
-  const [brokerFilter, setBrokerFilter] = useState<string[]>([]);
-  const [datePreset, setDatePreset] = useState<DatePreset>('all');
-  const [loadingDateFrom, setLoadingDateFrom] = useState('');
-  const [loadingDateTo, setLoadingDateTo] = useState('');
+  const [commodityFilter, setCommodityFilter] = useState<string[]>(() => transportListFilterState?.commodityFilter ?? []);
+  const [transporterFilter, setTransporterFilter] = useState<string[]>(() => transportListFilterState?.transporterFilter ?? []);
+  const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>(() => transportListFilterState?.billingFirmFilter ?? []);
+  const [fromPartyFilter, setFromPartyFilter] = useState<string[]>(() => transportListFilterState?.fromPartyFilter ?? []);
+  const [toPartyFilter, setToPartyFilter] = useState<string[]>(() => transportListFilterState?.toPartyFilter ?? []);
+  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>(
+    () => transportListFilterState?.transportTypeFilter ?? ''
+  );
+  const [brokerFilter, setBrokerFilter] = useState<string[]>(() => transportListFilterState?.brokerFilter ?? []);
+  const [datePreset, setDatePreset] = useState<DatePreset>(() => transportListFilterState?.datePreset ?? 'all');
+  const [loadingDateFrom, setLoadingDateFrom] = useState(() => transportListFilterState?.loadingDateFrom ?? '');
+  const [loadingDateTo, setLoadingDateTo] = useState(() => transportListFilterState?.loadingDateTo ?? '');
   const [transporterOptions, setTransporterOptions] = useState<Transporter[]>([]);
   const [brokerOptions, setBrokerOptions] = useState<Broker[]>([]);
   const [partyOptions, setPartyOptions] = useState<{ id: string; label: string; searchText: string }[]>([]);
@@ -179,10 +185,64 @@ export const TransportListScreen: React.FC = () => {
   const canFilterTransportType = activeTab === 'DRAFT' || activeTab === 'PENDING' || activeTab === 'ALL' || activeTab === 'REJECTED';
 
   useEffect(() => {
+    const filters: TransportListFilterState = {
+      activeTab,
+      directionFilter,
+      searchTerm,
+      commodityFilter,
+      transporterFilter,
+      billingFirmFilter,
+      fromPartyFilter,
+      toPartyFilter,
+      transportTypeFilter,
+      brokerFilter,
+      datePreset,
+      loadingDateFrom,
+      loadingDateTo
+    };
+    setTransportListFilterState(filters);
+  }, [
+    activeTab,
+    directionFilter,
+    searchTerm,
+    commodityFilter,
+    transporterFilter,
+    billingFirmFilter,
+    fromPartyFilter,
+    toPartyFilter,
+    transportTypeFilter,
+    brokerFilter,
+    datePreset,
+    loadingDateFrom,
+    loadingDateTo,
+    setTransportListFilterState
+  ]);
+
+  const handleResetFilters = useCallback(() => {
+    setActiveTab('PENDING');
+    setDirectionFilter('outward');
+    setSearchTerm('');
+    setCommodityFilter([]);
+    setTransporterFilter([]);
+    setBillingFirmFilter([]);
+    setFromPartyFilter([]);
+    setToPartyFilter([]);
+    setTransportTypeFilter('');
+    setBrokerFilter([]);
+    setDatePreset('all');
+    setLoadingDateFrom('');
+    setLoadingDateTo('');
+    setCurrentPageNum(1);
+  }, []);
+
+  useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
       if (shouldIgnoreShortcut(event) || deleteTarget || statusChangeTarget || openActionMenuId || mobileMenuOpen) return;
       const key = event.key.toLowerCase();
-      if (key === 'i' || key === 'o') {
+      if (key === 'x') {
+        event.preventDefault();
+        handleResetFilters();
+      } else if (key === 'i' || key === 'o') {
         event.preventDefault();
         setDirectionFilter(key === 'i' ? 'inward' : 'outward');
         setCurrentPageNum(1);
@@ -202,7 +262,7 @@ export const TransportListScreen: React.FC = () => {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [deleteTarget, statusChangeTarget, openActionMenuId, mobileMenuOpen, navigate, filtersCollapsed]);
+  }, [deleteTarget, statusChangeTarget, openActionMenuId, mobileMenuOpen, navigate, filtersCollapsed, handleResetFilters]);
 
   useLayoutEffect(() => {
     if (filtersCollapsed || !focusSearchAfterExpand.current) return;
@@ -387,21 +447,6 @@ export const TransportListScreen: React.FC = () => {
     } catch (error: any) {
       showToast(error.message || 'Failed to delete transport', 'error');
     }
-  };
-
-  const handleResetFilters = () => {
-    setSearchTerm('');
-    setCommodityFilter([]);
-    setTransporterFilter([]);
-    setBillingFirmFilter([]);
-    setFromPartyFilter([]);
-    setToPartyFilter([]);
-    setTransportTypeFilter('');
-    setBrokerFilter([]);
-    setDatePreset('all');
-    setLoadingDateFrom('');
-    setLoadingDateTo('');
-    setCurrentPageNum(1);
   };
 
   const handleDatePresetChange = (preset: DatePreset) => {
@@ -602,14 +647,16 @@ export const TransportListScreen: React.FC = () => {
               nextFocusId="transport-loading-date-all"
               onChange={values => { setBrokerFilter(values); setCurrentPageNum(1); }}
             />
-            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || loadingDateFrom || loadingDateTo) && (
+            {(activeTab !== 'PENDING' || directionFilter !== 'outward' || searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || datePreset !== 'all' || loadingDateFrom || loadingDateTo) && (
               <button
                 type="button"
                 onClick={handleResetFilters}
+                aria-keyshortcuts="X"
+                title="Clear all filters (X)"
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg"
               >
                 <FilterX className="w-3.5 h-3.5" />
-                Reset
+                Clear filters
               </button>
             )}
           </div>

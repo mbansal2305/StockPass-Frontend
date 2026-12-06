@@ -1,6 +1,6 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { zipSync } from 'fflate';
-import { useApp } from '../../context/AppContext';
+import { TransportPaymentsFilterState, useApp } from '../../context/AppContext';
 import { Broker, Transport, TransportRentType, QuantityUnit, TransportStatus, Transporter } from '../../types';
 import { PaginatedTransportsResult, TransportClientOption, transportsApi } from '../../api';
 import { masterApi } from '../../api/master';
@@ -232,24 +232,30 @@ export const TransportPaymentsScreen: React.FC = () => {
     currentUser,
     showToast,
     transportGet,
-    navigate
+    navigate,
+    transportPaymentsFilterState,
+    setTransportPaymentsFilterState
   } = useApp();
 
-  const [activeStatus, setActiveStatus] = useState<TransportStatus | 'ALL'>('PENDING');
+  const [activeStatus, setActiveStatus] = useState<TransportStatus | 'ALL'>(
+    () => transportPaymentsFilterState?.activeStatus ?? 'PENDING'
+  );
   const canFilterTransportType = activeStatus === 'DRAFT' || activeStatus === 'PENDING' || activeStatus === 'ALL' || activeStatus === 'REJECTED';
-  const [searchTerm, setSearchTerm] = useState('');
+  const [searchTerm, setSearchTerm] = useState(() => transportPaymentsFilterState?.searchTerm ?? '');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
-  const [commodityFilter, setCommodityFilter] = useState<string[]>([]);
-  const [transporterFilter, setTransporterFilter] = useState<string[]>([]);
-  const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>([]);
-  const [fromPartyFilter, setFromPartyFilter] = useState<string[]>([]);
-  const [toPartyFilter, setToPartyFilter] = useState<string[]>([]);
-  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>('');
-  const [brokerFilter, setBrokerFilter] = useState<string[]>([]);
-  const [datePreset, setDatePreset] = useState<DatePreset>('all');
-  const [loadingDateFrom, setLoadingDateFrom] = useState('');
-  const [loadingDateTo, setLoadingDateTo] = useState('');
+  const [commodityFilter, setCommodityFilter] = useState<string[]>(() => transportPaymentsFilterState?.commodityFilter ?? []);
+  const [transporterFilter, setTransporterFilter] = useState<string[]>(() => transportPaymentsFilterState?.transporterFilter ?? []);
+  const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>(() => transportPaymentsFilterState?.billingFirmFilter ?? []);
+  const [fromPartyFilter, setFromPartyFilter] = useState<string[]>(() => transportPaymentsFilterState?.fromPartyFilter ?? []);
+  const [toPartyFilter, setToPartyFilter] = useState<string[]>(() => transportPaymentsFilterState?.toPartyFilter ?? []);
+  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>(
+    () => transportPaymentsFilterState?.transportTypeFilter ?? ''
+  );
+  const [brokerFilter, setBrokerFilter] = useState<string[]>(() => transportPaymentsFilterState?.brokerFilter ?? []);
+  const [datePreset, setDatePreset] = useState<DatePreset>(() => transportPaymentsFilterState?.datePreset ?? 'all');
+  const [loadingDateFrom, setLoadingDateFrom] = useState(() => transportPaymentsFilterState?.loadingDateFrom ?? '');
+  const [loadingDateTo, setLoadingDateTo] = useState(() => transportPaymentsFilterState?.loadingDateTo ?? '');
   const [currentPageNum, setCurrentPageNum] = useState(1);
   const pageSize = 100;
   const [refreshSequence, setRefreshSequence] = useState(0);
@@ -295,20 +301,73 @@ export const TransportPaymentsScreen: React.FC = () => {
   const [savingGatepassId, setSavingGatepassId] = useState<string | null>(null);
 
   useEffect(() => {
+    const filters: TransportPaymentsFilterState = {
+      activeStatus,
+      searchTerm,
+      commodityFilter,
+      transporterFilter,
+      billingFirmFilter,
+      fromPartyFilter,
+      toPartyFilter,
+      transportTypeFilter,
+      brokerFilter,
+      datePreset,
+      loadingDateFrom,
+      loadingDateTo
+    };
+    setTransportPaymentsFilterState(filters);
+  }, [
+    activeStatus,
+    searchTerm,
+    commodityFilter,
+    transporterFilter,
+    billingFirmFilter,
+    fromPartyFilter,
+    toPartyFilter,
+    transportTypeFilter,
+    brokerFilter,
+    datePreset,
+    loadingDateFrom,
+    loadingDateTo,
+    setTransportPaymentsFilterState
+  ]);
+
+  const resetFilters = useCallback(() => {
+    setActiveStatus('PENDING');
+    setSearchTerm('');
+    setCommodityFilter([]);
+    setTransporterFilter([]);
+    setBillingFirmFilter([]);
+    setFromPartyFilter([]);
+    setToPartyFilter([]);
+    setTransportTypeFilter('');
+    setBrokerFilter([]);
+    setDatePreset('all');
+    setLoadingDateFrom('');
+    setLoadingDateTo('');
+    setCurrentPageNum(1);
+  }, []);
+
+  useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (shouldIgnoreShortcut(event) || pendingEdit || printTransport || event.key !== '/') return;
-      event.preventDefault();
-      if (filtersCollapsed) {
-        focusSearchAfterExpand.current = true;
-        setFiltersCollapsed(false);
-      } else {
-        document.getElementById('transport-payments-search')?.focus();
+      if (shouldIgnoreShortcut(event) || pendingEdit || printTransport) return;
+      if (event.key.toLowerCase() === 'x') {
+        event.preventDefault();
+        resetFilters();
+      } else if (event.key === '/') {
+        event.preventDefault();
+        if (filtersCollapsed) {
+          focusSearchAfterExpand.current = true;
+          setFiltersCollapsed(false);
+        } else {
+          document.getElementById('transport-payments-search')?.focus();
+        }
       }
     };
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [filtersCollapsed, pendingEdit, printTransport]);
+  }, [filtersCollapsed, pendingEdit, printTransport, resetFilters]);
 
   useLayoutEffect(() => {
     if (filtersCollapsed || !focusSearchAfterExpand.current) return;
@@ -494,22 +553,6 @@ export const TransportPaymentsScreen: React.FC = () => {
   };
 
   const filteredTransports = serverPage.results;
-
-  const resetFilters = () => {
-    setActiveStatus('PENDING');
-    setSearchTerm('');
-    setCommodityFilter([]);
-    setTransporterFilter([]);
-    setBillingFirmFilter([]);
-    setFromPartyFilter([]);
-    setToPartyFilter([]);
-    setTransportTypeFilter('');
-    setBrokerFilter([]);
-    setDatePreset('all');
-    setLoadingDateFrom('');
-    setLoadingDateTo('');
-    setCurrentPageNum(1);
-  };
 
   const handleDatePresetChange = (preset: DatePreset) => {
     setDatePreset(preset);
@@ -854,13 +897,15 @@ export const TransportPaymentsScreen: React.FC = () => {
               nextFocusId="transport-payments-loading-date-all"
               onChange={values => { setBrokerFilter(values); setCurrentPageNum(1); }}
             />
-            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || loadingDateFrom || loadingDateTo || activeStatus !== 'PENDING') && (
+            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || datePreset !== 'all' || loadingDateFrom || loadingDateTo || activeStatus !== 'PENDING') && (
               <button
                 type="button"
                 onClick={resetFilters}
+                aria-keyshortcuts="X"
+                title="Clear all filters (X)"
                 className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-800"
               >
-                <FilterX className="h-3.5 w-3.5" /> Reset
+                <FilterX className="h-3.5 w-3.5" /> Clear filters
               </button>
             )}
           </div>
