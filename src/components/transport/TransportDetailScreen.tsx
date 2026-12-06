@@ -129,9 +129,9 @@ export const TransportDetailScreen: React.FC = () => {
     transport.grossWeightUnit || 'mt'
   );
   const receivedWeight = transport.receivedWeight || 0;
-  const weightDifference = grossWeight - receivedWeight;
-  const weightDifferenceInQuintals = convertWeightUnit(
-    Math.abs(weightDifference),
+  const weightDifference = receivedWeight - grossWeight;
+  const weightDifferenceQtl = convertWeightUnit(
+    weightDifference,
     transport.grossWeightUnit || 'mt',
     'quintal'
   );
@@ -433,15 +433,17 @@ export const TransportDetailScreen: React.FC = () => {
             </div>
 
             <div className="flex justify-between items-center py-1">
-              <span className="text-slate-500">Difference (Gross - Received):</span>
+              <span className="text-slate-500">Difference (Received - Gross):</span>
               <span
                 className={`font-semibold tabular-nums ${
-                  weightDifferenceInQuintals > 1
-                    ? 'text-rose-700'
-                    : 'text-emerald-700'
+                  receivedWeight > 0
+                    ? weightDifference >= 0
+                      ? 'text-emerald-700'
+                      : 'text-rose-700'
+                    : 'text-slate-500'
                 }`}
               >
-                {formatQuantityWithUnit(weightDifference, transport.grossWeightUnit)}
+                {receivedWeight > 0 ? formatQuantityWithUnit(weightDifferenceQtl, 'quintal') : '-'}
               </span>
             </div>
 

@@ -87,6 +87,20 @@ const quantityToQuintals = (quantity: number, unit: Transport['grossWeightUnit']
   return quantity;
 };
 
+export const GatePassStatusBadge: React.FC<Pick<Transport, 'anugya' | 'gatepass'>> = ({ anugya, gatepass }) => {
+  return (
+    <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
+      anugya === true
+        ? 'border-blue-200 bg-blue-50 text-blue-700'
+        : gatepass === true
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          : 'border-slate-200 bg-slate-50 text-slate-500'
+    }`}>
+      {anugya === true ? 'T Paid' : gatepass === true ? 'Paid' : 'Unpaid'}
+    </span>
+  );
+};
+
 export const TransportListScreen: React.FC = () => {
   const {
     currentUser,
@@ -119,7 +133,9 @@ export const TransportListScreen: React.FC = () => {
   const [commodityFilter, setCommodityFilter] = useState<string[]>([]);
   const [transporterFilter, setTransporterFilter] = useState<string[]>([]);
   const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>([]);
-  const [partyFilter, setPartyFilter] = useState<string[]>([]);
+  const [fromPartyFilter, setFromPartyFilter] = useState<string[]>([]);
+  const [toPartyFilter, setToPartyFilter] = useState<string[]>([]);
+  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>('');
   const [brokerFilter, setBrokerFilter] = useState<string[]>([]);
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [loadingDateFrom, setLoadingDateFrom] = useState('');
@@ -160,6 +176,7 @@ export const TransportListScreen: React.FC = () => {
   const actionMenuScrollRef = useRef<HTMLDivElement | null>(null);
   const focusSearchAfterExpand = useRef(false);
   const isPaidTab = activeTab === 'PAID';
+  const canFilterTransportType = activeTab === 'DRAFT' || activeTab === 'PENDING' || activeTab === 'ALL' || activeTab === 'REJECTED';
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -265,7 +282,9 @@ export const TransportListScreen: React.FC = () => {
       commodity: toNumericIds(commodityFilter),
       transporter: toTransporterIds(transporterFilter),
       billing_firm: toNumericIds(billingFirmFilter),
-      party: toNumericIds(partyFilter),
+      from_party: toNumericIds(fromPartyFilter),
+      to_party: toNumericIds(toPartyFilter),
+      transport_type: canFilterTransportType && transportTypeFilter ? transportTypeFilter : null,
       broker: toBrokerIds(brokerFilter),
       loading_start_date: loadingDateFrom || undefined,
       loading_end_date: loadingDateTo || undefined,
@@ -292,7 +311,10 @@ export const TransportListScreen: React.FC = () => {
     commodityFilter,
     transporterFilter,
     billingFirmFilter,
-    partyFilter,
+    fromPartyFilter,
+    toPartyFilter,
+    transportTypeFilter,
+    canFilterTransportType,
     brokerFilter,
     loadingDateFrom,
     loadingDateTo,
@@ -372,7 +394,9 @@ export const TransportListScreen: React.FC = () => {
     setCommodityFilter([]);
     setTransporterFilter([]);
     setBillingFirmFilter([]);
-    setPartyFilter([]);
+    setFromPartyFilter([]);
+    setToPartyFilter([]);
+    setTransportTypeFilter('');
     setBrokerFilter([]);
     setDatePreset('all');
     setLoadingDateFrom('');
@@ -486,14 +510,48 @@ export const TransportListScreen: React.FC = () => {
 
           <div className="flex min-w-0 flex-wrap items-center gap-2 col-span-full row-start-2">
             <MultiSearchableSelect
-              id="transport-party-filter"
-              selectedIds={partyFilter}
+              id="transport-to-party-filter"
+              selectedIds={toPartyFilter}
               options={partyOptions}
-              placeholder="All Parties"
+              placeholder="All To Parties"
               keyboardNavigation
-              nextFocusId="transport-commodity-filter"
-              onChange={values => { setPartyFilter(values); setCurrentPageNum(1); }}
+              nextFocusId="transport-from-party-filter"
+              onChange={values => { setToPartyFilter(values); setCurrentPageNum(1); }}
             />
+            <MultiSearchableSelect
+              id="transport-from-party-filter"
+              selectedIds={fromPartyFilter}
+              options={partyOptions}
+              placeholder="All From Parties"
+              keyboardNavigation
+              nextFocusId={canFilterTransportType ? 'transport-type-filter' : 'transport-commodity-filter'}
+              onChange={values => { setFromPartyFilter(values); setCurrentPageNum(1); }}
+            />
+            {canFilterTransportType && (
+              <select
+                id="transport-type-filter"
+                aria-label="Transport Type"
+                value={transportTypeFilter}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  setTransportTypeFilter(
+                    value === 'normal' || value === 'delivery' || value === 'finance' ? value : ''
+                  );
+                  setCurrentPageNum(1);
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') {
+                    document.getElementById('transport-commodity-filter')?.focus();
+                  }
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="">All Transport Types</option>
+                <option value="normal">Normal</option>
+                <option value="delivery">Delivery</option>
+                <option value="finance">Finance</option>
+              </select>
+            )}
             <MultiSearchableSelect
               id="transport-commodity-filter"
               selectedIds={commodityFilter}
@@ -544,7 +602,7 @@ export const TransportListScreen: React.FC = () => {
               nextFocusId="transport-loading-date-all"
               onChange={values => { setBrokerFilter(values); setCurrentPageNum(1); }}
             />
-            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || partyFilter.length > 0 || brokerFilter.length > 0 || loadingDateFrom || loadingDateTo) && (
+            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || loadingDateFrom || loadingDateTo) && (
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -967,7 +1025,7 @@ export const TransportListScreen: React.FC = () => {
                       <td className="px-4 py-3 text-right tabular-nums text-slate-700">
                         {hasReceivedWeight ? formatQuantityWithUnit(receivedWeight, t.grossWeightUnit) : '-'}
                         {hasReceivedWeight && (
-                          <div className={`mt-1 whitespace-nowrap text-[10px] ${Math.abs(receivedWeightDiffQtl) < 1 ? 'text-emerald-700' : 'text-red-600'}`}>
+                          <div className={`mt-1 whitespace-nowrap text-[10px] ${receivedWeightDiffQtl >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                             Diff: {roundedReceivedWeightDiffQtl > 0 ? '+' : ''}{roundedReceivedWeightDiffQtl === 0 ? '0' : roundedReceivedWeightDiffQtl.toFixed(2)} Qtl
                           </div>
                         )}
@@ -993,13 +1051,7 @@ export const TransportListScreen: React.FC = () => {
                             >
                               <Printer className="h-4 w-4" aria-hidden="true" />
                             </button>
-                            <span className={`inline-flex items-center rounded-full border px-2 py-1 text-[10px] font-semibold ${
-                              t.gatepass === true
-                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                                : 'border-slate-200 bg-slate-50 text-slate-500'
-                            }`}>
-                              {t.gatepass === true ? 'Paid' : 'Unpaid'}
-                            </span>
+                            <GatePassStatusBadge anugya={t.anugya} gatepass={t.gatepass} />
                           </div>
                         )}
                       </td>

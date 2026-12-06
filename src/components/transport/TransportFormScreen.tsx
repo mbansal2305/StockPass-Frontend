@@ -17,6 +17,7 @@ import { DateInput } from '../common/DateInput';
 import { DecimalInput } from '../common/DecimalInput';
 import { handleFormEnterKeyDown } from '../common/formKeyboard';
 import { SearchableSelect } from '../common/SearchableSelect';
+import { ConfirmationModal } from '../common/ConfirmationModal';
 
 const isFlagEnabled = (value: boolean | string | undefined): boolean => {
   if (typeof value === 'boolean') return value;
@@ -74,7 +75,8 @@ export const TransportFormScreen: React.FC = () => {
     refreshData,
     transportGet,
     showToast,
-    currentUser
+    currentUser,
+    setNavigationGuard
   } = useApp();
 
   const editingTransportId = pageParams.transportId;
@@ -124,6 +126,8 @@ export const TransportFormScreen: React.FC = () => {
 
   // Transport Items (Order allocations)
   const [items, setItems] = useState<TransportItem[]>([]);
+  const formBaseline = useRef(JSON.stringify([formData, items]));
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void | Promise<void>) | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [useDummyBillNumber, setUseDummyBillNumber] = useState(false);
   const [isLoadingBillNumber, setIsLoadingBillNumber] = useState(false);
@@ -142,6 +146,9 @@ export const TransportFormScreen: React.FC = () => {
   );
   const [loadedTransportStatus, setLoadedTransportStatus] = useState<TransportStatus | null>(null);
   const [loadedTransportGatepass, setLoadedTransportGatepass] = useState<boolean | null>(null);
+  const hasUnsavedChanges = formBaseline.current !== JSON.stringify([formData, items])
+    || sourceReceiptFile !== null
+    || destinationReceiptFile !== null;
   const isOwner = currentUser?.role === 'OWNER';
   const isRestrictedTransport = ['PAID', 'DELIVERY', 'FINANCE'].includes(loadedTransportStatus || '');
   const isFormReadOnly = Boolean(editingTransportId) && (
@@ -285,7 +292,7 @@ export const TransportFormScreen: React.FC = () => {
         ? existingTransport.status
         : 'PENDING';
 
-      setFormData({
+      const nextFormData = {
         billNumber: existingTransport.billNumber,
         direction: existingTransport.direction || 'outward',
         loadingDate: existingTransport.loadingDate || getTodayDate(),
@@ -316,8 +323,10 @@ export const TransportFormScreen: React.FC = () => {
         destinationWeightReceipt: existingTransport.destinationWeightReceipt || '',
         status,
         notes: existingTransport.notes || ''
-      });
+      };
+      setFormData(nextFormData);
       setItems(existingTransport.items);
+      formBaseline.current = JSON.stringify([nextFormData, existingTransport.items]);
     } else {
       setFormData(prev => ({
         ...prev,
@@ -326,8 +335,26 @@ export const TransportFormScreen: React.FC = () => {
       }));
 
       setItems([]);
+      if (!editingTransportId) formBaseline.current = JSON.stringify([formData, items]);
     }
   }, [existingTransport]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    setNavigationGuard(proceed => {
+      setPendingNavigation(() => proceed);
+      return false;
+    });
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      setNavigationGuard(null);
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
+  }, [hasUnsavedChanges, setNavigationGuard]);
 
   useEffect(() => () => {
     billNumberRequest.current += 1;
@@ -755,6 +782,8 @@ export const TransportFormScreen: React.FC = () => {
       await refreshData();
       const savedTransport = await transportGet(saved.id);
       showToast(existingTransport ? 'Consignment updated' : 'Transport created successfully', 'success');
+      formBaseline.current = JSON.stringify([formData, items]);
+      setNavigationGuard(null);
       navigate('transport-detail', { transportId: savedTransport.id });
     } catch (err: any) {
       showToast(
@@ -764,6 +793,12 @@ export const TransportFormScreen: React.FC = () => {
         'error'
       );
     }
+  };
+
+  const confirmDiscardChanges = () => {
+    const proceed = pendingNavigation;
+    setPendingNavigation(null);
+    if (proceed) void proceed();
   };
 
   const bagCount = Number(formData.bagNumbers) || 0;
@@ -1305,7 +1340,6 @@ export const TransportFormScreen: React.FC = () => {
               >
                 <option value="DRAFT">Draft</option>
                 <option value="PENDING">Pending</option>
-                {formData.transportType === 'Normal' && <option value="REJECTED">Rejected</option>}
                 <option value={getTransportTypeStatus(formData.transportType)}>
                   {formData.transportType === 'Normal'
                     ? 'Paid'
@@ -1313,6 +1347,7 @@ export const TransportFormScreen: React.FC = () => {
                       ? 'Finance'
                       : 'Delivery'}
                 </option>
+                <option value="REJECTED">Rejected</option>
               </select>
             </div>
 
@@ -1424,6 +1459,17 @@ export const TransportFormScreen: React.FC = () => {
           </button>
         </div>
       </form>
+      {pendingNavigation && (
+        <ConfirmationModal
+          isOpen
+          title="Discard unsaved changes?"
+          message="Your transport changes have not been saved. Are you sure you want to leave?"
+          confirmLabel="Discard changes"
+          variant="warning"
+          onConfirm={confirmDiscardChanges}
+          onCancel={() => setPendingNavigation(null)}
+        />
+      )}
     </div>
   );
 };

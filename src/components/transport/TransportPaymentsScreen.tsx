@@ -236,13 +236,16 @@ export const TransportPaymentsScreen: React.FC = () => {
   } = useApp();
 
   const [activeStatus, setActiveStatus] = useState<TransportStatus | 'ALL'>('PENDING');
+  const canFilterTransportType = activeStatus === 'DRAFT' || activeStatus === 'PENDING' || activeStatus === 'ALL' || activeStatus === 'REJECTED';
   const [searchTerm, setSearchTerm] = useState('');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [commodityFilter, setCommodityFilter] = useState<string[]>([]);
   const [transporterFilter, setTransporterFilter] = useState<string[]>([]);
   const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>([]);
-  const [partyFilter, setPartyFilter] = useState<string[]>([]);
+  const [fromPartyFilter, setFromPartyFilter] = useState<string[]>([]);
+  const [toPartyFilter, setToPartyFilter] = useState<string[]>([]);
+  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>('');
   const [brokerFilter, setBrokerFilter] = useState<string[]>([]);
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [loadingDateFrom, setLoadingDateFrom] = useState('');
@@ -369,7 +372,9 @@ export const TransportPaymentsScreen: React.FC = () => {
       commodity: toNumericIds(commodityFilter),
       transporter: toTransporterIds(transporterFilter),
       billing_firm: toNumericIds(billingFirmFilter),
-      party: toNumericIds(partyFilter),
+      from_party: toNumericIds(fromPartyFilter),
+      to_party: toNumericIds(toPartyFilter),
+      transport_type: canFilterTransportType && transportTypeFilter ? transportTypeFilter : null,
       broker: toBrokerIds(brokerFilter),
       loading_start_date: loadingDateFrom || undefined,
       loading_end_date: loadingDateTo || undefined,
@@ -395,7 +400,10 @@ export const TransportPaymentsScreen: React.FC = () => {
     commodityFilter,
     transporterFilter,
     billingFirmFilter,
-    partyFilter,
+    fromPartyFilter,
+    toPartyFilter,
+    transportTypeFilter,
+    canFilterTransportType,
     brokerFilter,
     loadingDateFrom,
     loadingDateTo,
@@ -493,7 +501,9 @@ export const TransportPaymentsScreen: React.FC = () => {
     setCommodityFilter([]);
     setTransporterFilter([]);
     setBillingFirmFilter([]);
-    setPartyFilter([]);
+    setFromPartyFilter([]);
+    setToPartyFilter([]);
+    setTransportTypeFilter('');
     setBrokerFilter([]);
     setDatePreset('all');
     setLoadingDateFrom('');
@@ -748,14 +758,48 @@ export const TransportPaymentsScreen: React.FC = () => {
 
           <div className="flex min-w-0 flex-wrap items-center gap-2 col-span-full row-start-2">
             <MultiSearchableSelect
-              id="transport-payments-party-filter"
-              selectedIds={partyFilter}
+              id="transport-payments-to-party-filter"
+              selectedIds={toPartyFilter}
               options={partyOptions}
-              placeholder="All Parties"
+              placeholder="All To Parties"
               keyboardNavigation
-              nextFocusId="transport-payments-commodity-filter"
-              onChange={values => { setPartyFilter(values); setCurrentPageNum(1); }}
+              nextFocusId="transport-payments-from-party-filter"
+              onChange={values => { setToPartyFilter(values); setCurrentPageNum(1); }}
             />
+            <MultiSearchableSelect
+              id="transport-payments-from-party-filter"
+              selectedIds={fromPartyFilter}
+              options={partyOptions}
+              placeholder="All From Parties"
+              keyboardNavigation
+              nextFocusId={canFilterTransportType ? 'transport-payments-type-filter' : 'transport-payments-commodity-filter'}
+              onChange={values => { setFromPartyFilter(values); setCurrentPageNum(1); }}
+            />
+            {canFilterTransportType && (
+              <select
+                id="transport-payments-type-filter"
+                aria-label="Transport Type"
+                value={transportTypeFilter}
+                onChange={event => {
+                  const value = event.currentTarget.value;
+                  setTransportTypeFilter(
+                    value === 'normal' || value === 'delivery' || value === 'finance' ? value : ''
+                  );
+                  setCurrentPageNum(1);
+                }}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') {
+                    document.getElementById('transport-payments-commodity-filter')?.focus();
+                  }
+                }}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="">All Transport Types</option>
+                <option value="normal">Normal</option>
+                <option value="delivery">Delivery</option>
+                <option value="finance">Finance</option>
+              </select>
+            )}
             <MultiSearchableSelect
               id="transport-payments-commodity-filter"
               selectedIds={commodityFilter}
@@ -810,7 +854,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               nextFocusId="transport-payments-loading-date-all"
               onChange={values => { setBrokerFilter(values); setCurrentPageNum(1); }}
             />
-            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || partyFilter.length > 0 || brokerFilter.length > 0 || loadingDateFrom || loadingDateTo || activeStatus !== 'PENDING') && (
+            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || loadingDateFrom || loadingDateTo || activeStatus !== 'PENDING') && (
               <button
                 type="button"
                 onClick={resetFilters}
@@ -1160,7 +1204,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                       />
                       <span className="text-[9px] text-slate-500">{unitName(transport.grossWeightUnit)}</span>
                     </div>
-                    <div className={`mt-1 whitespace-nowrap text-[10px] ${Math.abs(differenceQtl) < 1 ? 'text-emerald-700' : 'text-red-600'}`}>
+                    <div className={`mt-1 whitespace-nowrap text-[10px] ${differenceQtl >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>
                       Diff: {differenceQtl > 0 ? '+' : ''}{differenceQtl.toFixed(2)} Qtl
                     </div>
                   </td>

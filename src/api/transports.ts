@@ -40,7 +40,9 @@ export interface TransportListPayload {
   status?: Lowercase<TransportStatus>;
   commodity?: number[];
   billing_firm?: number[];
-  party?: number[];
+  from_party?: number[];
+  to_party?: number[];
+  transport_type?: 'normal' | 'delivery' | 'finance' | null;
   broker?: (number | null)[];
   loading_start_date?: string;
   loading_end_date?: string;
@@ -913,7 +915,9 @@ export const transportsApi = {
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.commodity?.length ? { commodity: filters.commodity } : {}),
       ...(filters.billing_firm?.length ? { billing_firm: filters.billing_firm } : {}),
-      ...(filters.party?.length ? { party: filters.party } : {}),
+      ...(filters.from_party?.length ? { from_party: filters.from_party } : {}),
+      ...(filters.to_party?.length ? { to_party: filters.to_party } : {}),
+      transport_type: filters.transport_type ?? null,
       ...(filters.broker?.length ? { broker: filters.broker } : {}),
       ...(filters.loading_start_date ? { loading_start_date: filters.loading_start_date } : {}),
       ...(filters.loading_end_date ? { loading_end_date: filters.loading_end_date } : {}),
@@ -935,7 +939,9 @@ export const transportsApi = {
       ...(filters.status ? { status: filters.status } : {}),
       ...(filters.commodity?.length ? { commodity: filters.commodity } : {}),
       ...(filters.billing_firm?.length ? { billing_firm: filters.billing_firm } : {}),
-      ...(filters.party?.length ? { party: filters.party } : {}),
+      ...(filters.from_party?.length ? { from_party: filters.from_party } : {}),
+      ...(filters.to_party?.length ? { to_party: filters.to_party } : {}),
+      transport_type: filters.transport_type ?? null,
       ...(filters.broker?.length ? { broker: filters.broker } : {}),
       ...(filters.loading_start_date ? { loading_start_date: filters.loading_start_date } : {}),
       ...(filters.loading_end_date ? { loading_end_date: filters.loading_end_date } : {}),

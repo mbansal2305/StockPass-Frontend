@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Broker, Commodity, Order, OrderType, OrderStatus, QuantityUnit } from '../../types';
 import { ordersApi, OrderClientOption } from '../../api/orders';
@@ -9,6 +9,7 @@ import { DateInput } from '../common/DateInput';
 import { DecimalInput } from '../common/DecimalInput';
 import { handleFormEnterKeyDown } from '../common/formKeyboard';
 import { SearchableSelect } from '../common/SearchableSelect';
+import { ConfirmationModal } from '../common/ConfirmationModal';
 import { ArrowLeft, Save, AlertCircle, ArrowDownLeft, ArrowUpRight, CheckCircle2, Loader2, Printer } from 'lucide-react';
 import { OrderPrintDocument } from './OrderPrintDocument';
 
@@ -25,7 +26,8 @@ export const OrderFormScreen: React.FC = () => {
     orderAdd,
     orderUpdate,
     orderGet,
-    currentUser
+    currentUser,
+    setNavigationGuard
   } = useApp();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -86,6 +88,14 @@ export const OrderFormScreen: React.FC = () => {
   }>({ fromClient: [], toClient: [] });
   const [commodityOptions, setCommodityOptions] = useState<Commodity[]>(commodities);
   const [brokerOptions, setBrokerOptions] = useState<Broker[]>(brokers);
+  const formBaseline = useRef({ formData, selectedTypeConfirmed, useDummySalesOrderNumber });
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void | Promise<void>) | null>(null);
+  const hasUnsavedChanges = JSON.stringify([formData, selectedTypeConfirmed, useDummySalesOrderNumber])
+    !== JSON.stringify([
+      formBaseline.current.formData,
+      formBaseline.current.selectedTypeConfirmed,
+      formBaseline.current.useDummySalesOrderNumber
+    ]);
 
   useEffect(() => {
     if (!editingOrderId) {
@@ -222,7 +232,19 @@ export const OrderFormScreen: React.FC = () => {
 
     ordersApi.getPurchaseOrderNumber()
       .then(orderNumber => {
-        if (isCurrent) setFormData(prev => ({ ...prev, orderNumber }));
+        if (!isCurrent) return;
+        const baselineFormData = { ...formBaseline.current.formData, orderNumber: '' };
+        if (
+          selectedTypeConfirmed === formBaseline.current.selectedTypeConfirmed
+          && useDummySalesOrderNumber === formBaseline.current.useDummySalesOrderNumber
+          && JSON.stringify({ ...formData, orderNumber: '' }) === JSON.stringify(baselineFormData)
+        ) {
+          formBaseline.current = {
+            ...formBaseline.current,
+            formData: { ...formBaseline.current.formData, orderNumber }
+          };
+        }
+        setFormData(prev => ({ ...prev, orderNumber }));
       })
       .catch((err: any) => {
         if (isCurrent) setPurchaseOrderNumberError(err.message || 'Could not generate Purchase Order number');
@@ -238,7 +260,7 @@ export const OrderFormScreen: React.FC = () => {
 
   useEffect(() => {
     if (existingOrder) {
-      setFormData({
+      const nextFormData = {
         type: existingOrder.type,
         orderNumber: existingOrder.orderNumber,
         commodityId: existingOrder.commodityId,
@@ -254,9 +276,16 @@ export const OrderFormScreen: React.FC = () => {
         status: existingOrder.status,
         notes: existingOrder.notes || '',
         quantityFulfilled: existingOrder.quantityFulfilled || 0
-      });
-      setUseDummySalesOrderNumber(existingOrder.type === 'SALES ORDER' && existingOrder.isDummy === true);
+      };
+      const nextUseDummySalesOrderNumber = existingOrder.type === 'SALES ORDER' && existingOrder.isDummy === true;
+      setFormData(nextFormData);
+      setUseDummySalesOrderNumber(nextUseDummySalesOrderNumber);
       setSelectedTypeConfirmed(true);
+      formBaseline.current = {
+        formData: nextFormData,
+        selectedTypeConfirmed: true,
+        useDummySalesOrderNumber: nextUseDummySalesOrderNumber
+      };
     } else {
       const chosenType = requestedType || formData.type;
       setFormData(prev => ({
@@ -273,6 +302,23 @@ export const OrderFormScreen: React.FC = () => {
       }
     }
   }, [existingOrder, requestedType, commodities, clients, brokers]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    setNavigationGuard(proceed => {
+      setPendingNavigation(() => proceed);
+      return false;
+    });
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      setNavigationGuard(null);
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
+  }, [hasUnsavedChanges, setNavigationGuard]);
 
   // Update order number prefix if type changes in new mode
   const handleTypeChange = (newType: OrderType) => {
@@ -395,6 +441,8 @@ export const OrderFormScreen: React.FC = () => {
         showToast('New order created successfully', 'success');
       }
 
+      formBaseline.current = { formData, selectedTypeConfirmed, useDummySalesOrderNumber };
+      setNavigationGuard(null);
       navigate('order-detail', { orderId: saved.id });
     } catch (err: any) {
       showToast(err.message || 'Failed to save order', 'error');
@@ -402,6 +450,24 @@ export const OrderFormScreen: React.FC = () => {
       setIsSubmitting(false);
     }
   };
+
+  const confirmDiscardChanges = () => {
+    const proceed = pendingNavigation;
+    setPendingNavigation(null);
+    if (proceed) void proceed();
+  };
+  const discardModal = pendingNavigation && (
+    <ConfirmationModal
+      isOpen
+      title="Discard unsaved changes?"
+      message="Your order changes have not been saved. Are you sure you want to leave?"
+      confirmLabel="Discard changes"
+      variant="warning"
+      disabled={isSubmitting}
+      onConfirm={confirmDiscardChanges}
+      onCancel={() => setPendingNavigation(null)}
+    />
+  );
 
   // If new order and user hasn't selected a type yet, show selection step first
   if (!existingOrder && !selectedTypeConfirmed) {
@@ -472,6 +538,7 @@ export const OrderFormScreen: React.FC = () => {
             </button>
           </div>
         </div>
+        {discardModal}
       </div>
     );
   }
@@ -928,6 +995,7 @@ export const OrderFormScreen: React.FC = () => {
         broker={brokerSelectionOptions.find(broker => broker.id === formData.brokerId)?.name || ''}
         notes={formData.notes}
       />
+      {discardModal}
     </div>
   );
 };

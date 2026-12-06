@@ -111,7 +111,7 @@ export const BulkTransportListScreen: React.FC = () => {
           <p className="mt-0.5 text-xs text-slate-500">Review bulk dispatch batches.</p>
         </div>
         <button type="button" onClick={() => navigate('bulk-transport', { returnTo: 'bulk-transport-list' })} className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 sm:self-auto">
-          <Plus className="h-3.5 w-3.5" />Add bulk transport
+          <Plus className="h-3.5 w-3.5" />Add Bulk Transport
         </button>
       </header>
 
@@ -137,7 +137,7 @@ export const BulkTransportListScreen: React.FC = () => {
                     className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
                   >
                     <button type="button" onClick={() => toggleSort('loadingDate')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                      Loading Date <ArrowUpDown className="w-3 h-3" />
+                      LOADING DATE <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
                   <th
@@ -145,7 +145,7 @@ export const BulkTransportListScreen: React.FC = () => {
                     className="sticky top-0 z-10 w-[140px] max-w-[140px] bg-slate-50 px-2 py-3"
                   >
                     <button type="button" onClick={() => toggleSort('billNumber')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                      Bill <ArrowUpDown className="w-3 h-3" />
+                      BILL NO <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
                   <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">Vehicle No</th>
@@ -158,7 +158,7 @@ export const BulkTransportListScreen: React.FC = () => {
                     className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
                   >
                     <button type="button" onClick={() => toggleSort('unloadingDate')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                      Unload Date <ArrowUpDown className="w-3 h-3" />
+                      UNLOAD DATE <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
                   <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Actions</th>

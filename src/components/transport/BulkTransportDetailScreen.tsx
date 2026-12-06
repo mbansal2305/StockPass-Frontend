@@ -121,7 +121,7 @@ export const BulkTransportDetailScreen: React.FC = () => {
   const grossTotal = bulk.transports.reduce((total, transport) => total + (transport.grossWeight || 0), 0);
   const receivedTotal = bulk.totalReceivedWeight ?? bulk.transports.reduce((total, transport) => total + (transport.receivedWeight || 0), 0);
   const bagTotal = bulk.transports.reduce((total, transport) => total + (transport.bagNumbers || 0), 0);
-  const receivedWeightDiff = grossTotal - receivedTotal;
+  const receivedWeightDiff = receivedTotal - grossTotal;
   const currentStatus = bulk.status || firstTransport?.status || 'PENDING';
   const badge = getTransportStatusBadge(currentStatus);
   const sourceIds = [...new Set([
@@ -397,7 +397,7 @@ export const BulkTransportDetailScreen: React.FC = () => {
           <div><span className="block text-[10px] uppercase text-slate-400">Total gross allocation</span><strong className="text-lg tabular-nums">{formatQuantityWithUnit(grossTotal, unit)}</strong></div>
           <div><span className="block text-[10px] uppercase text-slate-400">Total bags</span><strong className="text-lg tabular-nums">{bagTotal}</strong></div>
           <div><span className="block text-[10px] uppercase text-slate-400">Total received weight</span><strong className="text-lg tabular-nums">{formatQuantityWithUnit(receivedTotal, unit)}</strong></div>
-          <div><span className="block text-[10px] uppercase text-slate-400">Gross - Received</span><strong className="text-lg tabular-nums text-red-300">{formatQuantityWithUnit(receivedWeightDiff, unit)}</strong></div>
+          <div><span className="block text-[10px] uppercase text-slate-400">Diff (Received - Gross)</span><strong className={`text-lg tabular-nums ${receivedWeightDiff >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{formatQuantityWithUnit(receivedWeightDiff, unit)}</strong></div>
         </div>
         {sourceLocations.length > 0 && (
           <div className="overflow-x-auto rounded-lg border border-slate-700">

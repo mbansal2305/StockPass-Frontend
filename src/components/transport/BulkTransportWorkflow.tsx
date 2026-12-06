@@ -9,6 +9,7 @@ import { DateInput } from '../common/DateInput';
 import { DecimalInput } from '../common/DecimalInput';
 import { handleFormEnterKeyDown } from '../common/formKeyboard';
 import { SearchableSelect, scrollActiveOptionIntoView } from '../common/SearchableSelect';
+import { ConfirmationModal } from '../common/ConfirmationModal';
 
 interface TruckRow {
   id: string;
@@ -46,8 +47,35 @@ const newTruck = (sortOrder: number): TruckRow => ({
   sortOrder, vehicleNumber: '', grossWeight: 0, receivedWeight: 0, bagNumbers: 0, bagWeight: 500, anugya: false, gatepass: false
 });
 
+const serializeBulkTransportForm = (form: {
+  loadingDate: string;
+  unloadingDate: string;
+  billNumber: string;
+  totalReceivedWeight: number;
+  totalOrderEntry: number;
+  orderEntryMode: 'auto' | 'api' | 'manual';
+  title: string;
+  titleEdited: boolean;
+  orderId: string;
+  billingFirmId: string;
+  transporterId: string;
+  destinationId: string;
+  status: TransportStatus;
+  sourceIds: string[];
+  trucks: Record<string, TruckRow[]>;
+}): string => JSON.stringify({
+  ...form,
+  title: form.titleEdited ? form.title : '',
+  trucks: Object.fromEntries(Object.entries(form.trucks).map(([sourceId, rows]) => [
+    sourceId,
+    rows.map(({ id, transportId, sortOrder, vehicleNumber, grossWeight, receivedWeight, bagNumbers, bagWeight, anugya, gatepass }) => ({
+      id, transportId, sortOrder, vehicleNumber, grossWeight, receivedWeight, bagNumbers, bagWeight, anugya, gatepass
+    }))
+  ]))
+});
+
 export const BulkTransportWorkflow: React.FC = () => {
-  const { orders, commodities, clients, transporters, pageParams, navigate, refreshData, showToast } = useApp();
+  const { orders, commodities, clients, transporters, pageParams, navigate, refreshData, showToast, setNavigationGuard } = useApp();
   const returnPage = pageParams.returnTo === 'bulk-transport-list' ? 'bulk-transport-list' : 'transport';
   const editingBulkId = pageParams.bulkTransportId ? String(pageParams.bulkTransportId) : '';
   const [loadingDate, setLoadingDate] = useState(today());
@@ -80,6 +108,28 @@ export const BulkTransportWorkflow: React.FC = () => {
   const sourceTabsRef = useRef<HTMLDivElement>(null);
   const [lookupsReady, setLookupsReady] = useState(false);
   const [loadingBulk, setLoadingBulk] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [summaryCollapsed, setSummaryCollapsed] = useState(true);
+  const currentFormSnapshot = serializeBulkTransportForm({
+    loadingDate,
+    unloadingDate,
+    billNumber,
+    totalReceivedWeight,
+    totalOrderEntry,
+    orderEntryMode,
+    title,
+    titleEdited,
+    orderId,
+    billingFirmId,
+    transporterId,
+    destinationId,
+    status,
+    sourceIds,
+    trucks
+  });
+  const formBaseline = useRef<string | null>(editingBulkId ? null : currentFormSnapshot);
+  const [pendingNavigation, setPendingNavigation] = useState<(() => void | Promise<void>) | null>(null);
+  const hasUnsavedChanges = formBaseline.current !== null && currentFormSnapshot !== formBaseline.current;
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -177,26 +227,53 @@ export const BulkTransportWorkflow: React.FC = () => {
           }));
         });
         const firstTransport = bulk.transports[0];
-        setLoadingDate(bulk.loadingDate || firstTransport?.loadingDate || today());
-        setUnloadingDate(bulk.unloadingDate || firstTransport?.unloadDate || '');
-        setBillNumber(bulk.billNumber || firstTransport?.billNumber || '');
-        setTotalReceivedWeight(bulk.totalReceivedWeight || 0);
-        setTotalOrderEntry(bulk.orderEntry || 0);
+        const nextLoadingDate = bulk.loadingDate || firstTransport?.loadingDate || today();
+        const nextUnloadingDate = bulk.unloadingDate || firstTransport?.unloadDate || '';
+        const nextBillNumber = bulk.billNumber || firstTransport?.billNumber || '';
+        const nextTotalReceivedWeight = bulk.totalReceivedWeight || 0;
+        const nextTotalOrderEntry = bulk.orderEntry || 0;
+        const nextBillingFirmId = bulk.billingFirmId || firstTransport?.billingFirmId || '';
+        const nextTransporterId = bulk.transporterId || firstTransport?.transporterId || DIRECT_TRANSPORT;
+        const nextDestinationId = bulk.toClientId || firstTransport?.toClientId || '';
+        const nextStatus = bulk.status || firstTransport?.status || 'PENDING';
+        setLoadingDate(nextLoadingDate);
+        setUnloadingDate(nextUnloadingDate);
+        setBillNumber(nextBillNumber);
+        setTotalReceivedWeight(nextTotalReceivedWeight);
+        setTotalOrderEntry(nextTotalOrderEntry);
         setOrderEntryMode('api');
         setOriginalBulkEntry({ orderId: bulkOrderId, quantity: bulk.orderEntry || 0, unit: bulkOrderUnit });
         setTitle(bulk.title);
         setTitleEdited(true);
         setOrderId(bulkOrderId);
-        setBillingFirmId(bulk.billingFirmId || firstTransport?.billingFirmId || '');
-        setTransporterId(bulk.transporterId || firstTransport?.transporterId || DIRECT_TRANSPORT);
-        setDestinationId(bulk.toClientId || firstTransport?.toClientId || '');
-        setStatus(bulk.status || firstTransport?.status || 'PENDING');
+        setBillingFirmId(nextBillingFirmId);
+        setTransporterId(nextTransporterId);
+        setDestinationId(nextDestinationId);
+        setStatus(nextStatus);
         setSourceIds(sources);
         setActiveSourceId(sources[0] || '');
         setTrucks(nextTrucks);
+        formBaseline.current = serializeBulkTransportForm({
+          loadingDate: nextLoadingDate,
+          unloadingDate: nextUnloadingDate,
+          billNumber: nextBillNumber,
+          totalReceivedWeight: nextTotalReceivedWeight,
+          totalOrderEntry: nextTotalOrderEntry,
+          orderEntryMode: 'api',
+          title: bulk.title,
+          titleEdited: true,
+          orderId: bulkOrderId,
+          billingFirmId: nextBillingFirmId,
+          transporterId: nextTransporterId,
+          destinationId: nextDestinationId,
+          status: nextStatus,
+          sourceIds: sources,
+          trucks: nextTrucks
+        });
       })
       .catch((error: unknown) => {
         if (!cancelled) {
+          if (formBaseline.current === null) formBaseline.current = currentFormSnapshot;
           showToast(error instanceof Error ? error.message : 'Unable to load bulk transport', 'error');
         }
       })
@@ -205,6 +282,23 @@ export const BulkTransportWorkflow: React.FC = () => {
       });
     return () => { cancelled = true; };
   }, [editingBulkId, lookupsReady]);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    setNavigationGuard(proceed => {
+      setPendingNavigation(() => proceed);
+      return false;
+    });
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    return () => {
+      setNavigationGuard(null);
+      window.removeEventListener('beforeunload', beforeUnload);
+    };
+  }, [hasUnsavedChanges, setNavigationGuard]);
 
   const selectedOrder = useMemo(
     () => orderOptions.find(order => order.id === orderId)
@@ -233,7 +327,7 @@ export const BulkTransportWorkflow: React.FC = () => {
     originalOrderEntry
   );
   const totalBags = allTrucks.reduce((total, row) => total + (row.bagNumbers || 0), 0);
-  const receivedWeightDiff = grossTotal - totalReceivedWeight;
+  const receivedWeightDiff = totalReceivedWeight - grossTotal;
   const formatSelectedQuantity = (value: number) =>
     formatQuantityWithUnit(value, selectedUnit).replace(/ KG$/, ' Kg');
   const calculateBharti = (row: TruckRow): number | null => {
@@ -302,6 +396,7 @@ export const BulkTransportWorkflow: React.FC = () => {
   };
 
   const handleSave = async () => {
+    if (isSaving) return;
     if (!selectedOrder) return showToast('Please select an order', 'error');
     if (!billingFirmId || !destinationId) return showToast('Select a billing firm and destination location', 'error');
     if (!title.trim()) return showToast('Please enter a bulk transport title', 'error');
@@ -323,6 +418,7 @@ export const BulkTransportWorkflow: React.FC = () => {
         allocatedQuantity: row.grossWeight
       }]
     }));
+    setIsSaving(true);
     try {
       const payload = {
         title: title.trim(), loadingDate, unloadingDate, billNumber: billNumber.trim(), totalReceivedWeight, orderEntry, orderId: selectedOrder.id, billingFirmId,
@@ -335,15 +431,38 @@ export const BulkTransportWorkflow: React.FC = () => {
       }
       await refreshData();
       showToast(`${editingBulkId ? 'Updated' : 'Created'} ${transports.length} transport${transports.length === 1 ? '' : 's'}`, 'success');
+      formBaseline.current = currentFormSnapshot;
+      setNavigationGuard(null);
       navigate(returnPage);
     } catch (error: any) {
       showToast(error.message || 'Bulk transport save failed.', 'error');
+    } finally {
+      setIsSaving(false);
     }
   };
+
+  const confirmDiscardChanges = () => {
+    const proceed = pendingNavigation;
+    setPendingNavigation(null);
+    if (proceed) void proceed();
+  };
+  const discardModal = pendingNavigation && (
+    <ConfirmationModal
+      isOpen
+      title="Discard unsaved changes?"
+      message="Your bulk transport changes have not been saved. Are you sure you want to leave?"
+      confirmLabel="Discard changes"
+      variant="warning"
+      disabled={isSaving}
+      onConfirm={confirmDiscardChanges}
+      onCancel={() => setPendingNavigation(null)}
+    />
+  );
 
   const numericField = (label: string, value: number, onChange: (next: number) => void, width = 'w-full') => (
     <DecimalInput aria-label={label} value={value} onChange={onChange} className={`${width} text-xs border border-slate-300 rounded px-2 py-1.5 text-right text-slate-900 tabular-nums`} />
   );
+  const saveLabel = isSaving ? 'Saving...' : `Save ${allTrucks.length} transport${allTrucks.length === 1 ? '' : 's'}`;
 
   return <div className="max-w-6xl mx-auto space-y-4 pb-8">
     <header className="flex items-center gap-3">
@@ -354,6 +473,12 @@ export const BulkTransportWorkflow: React.FC = () => {
     {loadingBulk && <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">Loading bulk transport details...</div>}
 
     <form className="space-y-4" onKeyDown={handleFormEnterKeyDown} onSubmit={event => { event.preventDefault(); void handleSave(); }}>
+    <fieldset disabled={isSaving} className="min-w-0 space-y-4 border-0 p-0">
+    <div className="flex justify-end">
+      <button type="submit" disabled={!allTrucks.length || isSaving} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
+        <CheckCircle className="w-4 h-4" />{saveLabel}
+      </button>
+    </div>
     <section className="bg-white p-5 rounded-lg border border-slate-200 space-y-4">
       <h2 className="text-xs font-bold text-slate-900 uppercase border-b border-slate-100 pb-2">Step 1 · Common transport details</h2>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -504,12 +629,27 @@ export const BulkTransportWorkflow: React.FC = () => {
     </section>
 
     <section className="bg-slate-900 text-white p-5 rounded-lg space-y-4">
-      <h2 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-200"><Truck className="w-4 h-4 text-blue-300" />Dispatch summary</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4"><div><span className="block text-[10px] uppercase text-slate-400">Total trucks</span><strong className="text-lg tabular-nums">{allTrucks.length}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total gross allocation</span><strong className={`text-lg tabular-nums ${Math.abs(grossTotal - orderProgress.available) < 0.01 ? 'text-emerald-400' : 'text-amber-300'}`}>{formatSelectedQuantity(grossTotal)}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total bags</span><strong className="text-lg tabular-nums">{totalBags}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total received weight</span><strong className="text-lg tabular-nums">{formatSelectedQuantity(totalReceivedWeight)}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Diff (Gross - Received)</span><strong className="text-lg tabular-nums text-red-400">{formatSelectedQuantity(receivedWeightDiff)}</strong></div></div>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-200"><Truck className="w-4 h-4 text-blue-300" />Dispatch summary</h2>
+        <button type="button" aria-expanded={!summaryCollapsed} aria-controls="bulk-transport-summary-table" onClick={() => setSummaryCollapsed(collapsed => !collapsed)} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold text-slate-200 hover:bg-slate-800 cursor-pointer">
+          {summaryCollapsed ? 'Show Details' : 'Hide Details'}
+          <ChevronDown className={`h-4 w-4 transition-transform ${summaryCollapsed ? '' : 'rotate-180'}`} />
+        </button>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-4"><div><span className="block text-[10px] uppercase text-slate-400">Total trucks</span><strong className="text-lg tabular-nums">{allTrucks.length}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total gross allocation</span><strong className={`text-lg tabular-nums ${Math.abs(grossTotal - orderProgress.available) < 0.01 ? 'text-emerald-400' : 'text-amber-300'}`}>{formatSelectedQuantity(grossTotal)}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total bags</span><strong className="text-lg tabular-nums">{totalBags}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Total received weight</span><strong className="text-lg tabular-nums">{formatSelectedQuantity(totalReceivedWeight)}</strong></div><div><span className="block text-[10px] uppercase text-slate-400">Diff (Received - Gross)</span><strong className={`text-lg tabular-nums ${receivedWeightDiff >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>{formatSelectedQuantity(receivedWeightDiff)}</strong></div></div>
       {orderEntry > orderProgress.available + 0.01 && <p className="rounded-md bg-amber-400/10 border border-amber-400/30 px-3 py-2 text-xs text-amber-200">Order entry is above the remaining order quantity. You can still save this dispatch.</p>}
-      {locationSummary.length > 0 && <div className="overflow-x-auto border border-slate-700 rounded-lg"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-slate-800 text-slate-300"><tr><th className="px-3 py-2">Source location</th><th className="px-3 py-2 text-right">Trucks</th><th className="px-3 py-2 text-right">Gross ({getShortUnitLabel(selectedUnit)})</th><th className="px-3 py-2 text-right">Bags</th></tr></thead><tbody className="divide-y divide-slate-700">{locationSummary.map(item => <tr key={item.location.id}><td className="px-3 py-2">{item.location.name}</td><td className="px-3 py-2 text-right tabular-nums">{item.rows.length}</td><td className="px-3 py-2 text-right tabular-nums">{formatSelectedQuantity(item.gross)}</td><td className="px-3 py-2 text-right tabular-nums">{item.bags}</td></tr>)}</tbody></table></div>}
-      <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-700"><button type="button" onClick={() => navigate(returnPage)} className="px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white rounded-lg cursor-pointer">Cancel</button><button type="submit" disabled={!allTrucks.length} className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-lg text-xs font-bold cursor-pointer"><CheckCircle className="w-4 h-4" />Save {allTrucks.length} transport{allTrucks.length === 1 ? '' : 's'}</button></div>
+      <div id="bulk-transport-summary-table" hidden={summaryCollapsed}>
+        {locationSummary.length > 0 && <div className="overflow-x-auto border border-slate-700 rounded-lg"><table className="w-full min-w-[520px] text-left text-xs"><thead className="bg-slate-800 text-slate-300"><tr><th className="px-3 py-2">Source location</th><th className="px-3 py-2 text-right">Trucks</th><th className="px-3 py-2 text-right">Gross ({getShortUnitLabel(selectedUnit)})</th><th className="px-3 py-2 text-right">Bags</th></tr></thead><tbody className="divide-y divide-slate-700">{locationSummary.map(item => <tr key={item.location.id}><td className="px-3 py-2">{item.location.name}</td><td className="px-3 py-2 text-right tabular-nums">{item.rows.length}</td><td className="px-3 py-2 text-right tabular-nums">{formatSelectedQuantity(item.gross)}</td><td className="px-3 py-2 text-right tabular-nums">{item.bags}</td></tr>)}</tbody></table></div>}
+      </div>
     </section>
+    <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-3">
+      <button type="button" onClick={() => navigate(returnPage)} className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/50 hover:text-slate-800 cursor-pointer">Cancel</button>
+      <button type="submit" disabled={!allTrucks.length || isSaving} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
+        <CheckCircle className="w-4 h-4" />{saveLabel}
+      </button>
+    </div>
+    </fieldset>
     </form>
+    {discardModal}
   </div>;
 };

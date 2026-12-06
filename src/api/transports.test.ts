@@ -80,10 +80,53 @@ test('transport list sends the selected direction filter', async t => {
     data: { page: 1, page_size: 100, total: 0, total_pages: 1, results: [] }
   }));
 
-  await transportsApi.listPaginated({ direction: 'outward' });
+  await transportsApi.listPaginated({
+    direction: 'outward',
+    from_party: [11, 12],
+    to_party: [21],
+    transport_type: 'delivery'
+  });
 
   assert.equal(post.mock.calls[0].arguments[0], '/transports/lst');
-  assert.equal(post.mock.calls[0].arguments[1].direction, 'outward');
+  assert.deepEqual(post.mock.calls[0].arguments[1], {
+    page: 1,
+    page_size: 100,
+    direction: 'outward',
+    from_party: [11, 12],
+    to_party: [21],
+    transport_type: 'delivery'
+  });
+});
+
+test('transport list sends null when no transport type is selected', async t => {
+  const post = t.mock.method(apiClient, 'post', async () => ({
+    data: { page: 1, page_size: 100, total: 0, total_pages: 1, results: [] }
+  }));
+
+  await transportsApi.listPaginated();
+
+  assert.equal(post.mock.calls[0].arguments[1].transport_type, null);
+});
+
+test('transport payment list sends separate party filters and transport type', async t => {
+  const post = t.mock.method(apiClient, 'post', async () => ({
+    data: { page: 1, page_size: 100, total: 0, total_pages: 1, results: [] }
+  }));
+
+  await transportsApi.listPaymentsPaginated({
+    from_party: [11],
+    to_party: [21, 22],
+    transport_type: 'finance'
+  });
+
+  assert.equal(post.mock.calls[0].arguments[0], '/transports/payments/lst');
+  assert.deepEqual(post.mock.calls[0].arguments[1], {
+    page: 1,
+    page_size: 100,
+    from_party: [11],
+    to_party: [21, 22],
+    transport_type: 'finance'
+  });
 });
 
 test('gate pass toggle sends the transport id and returns the updated value', async t => {
