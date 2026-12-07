@@ -1456,7 +1456,7 @@ export const MasterDataScreen: React.FC = () => {
       {(serverPage.total > 0 || serverPage.totalPages > 1) && (
         <div className="shrink-0 px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-between text-xs text-slate-600">
           <span>
-            Showing {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} records
+            {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} records
           </span>
           <div className="flex items-center gap-1">
             <button
@@ -1465,7 +1465,7 @@ export const MasterDataScreen: React.FC = () => {
               onClick={() => setCurrentPageNum(page => page - 1)}
               className="px-2.5 py-1 border border-slate-200 rounded bg-white disabled:opacity-40"
             >
-              Previous
+              Prev
             </button>
             <span className="px-2 font-medium">{currentPageNum} / {serverPage.totalPages}</span>
             <button

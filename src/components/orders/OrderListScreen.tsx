@@ -506,11 +506,19 @@ export const OrderListScreen: React.FC = () => {
             <button
               type="button"
               aria-keyshortcuts={!showTypeSelectModal ? 'N' : undefined}
+              aria-label="New order"
               onClick={() => setShowTypeSelectModal(true)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
-              New Order
+              <span className="hidden items-center gap-1.5 sm:inline-flex">
+                <Plus className="w-3.5 h-3.5" />
+                New Order
+              </span>
+              <span className="inline-flex items-center gap-1.5 sm:hidden">
+                <Plus className="w-3.5 h-3.5" />
+                New
+                <ShoppingCart className="w-3.5 h-3.5" />
+              </span>
             </button>
           )}
         </div>
@@ -725,7 +733,7 @@ export const OrderListScreen: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => toggleSort('contractDate')}
-                    className="flex items-center gap-1 cursor-pointer hover:text-slate-900"
+                    className="flex items-center gap-1 text-left cursor-pointer hover:text-slate-900"
                   >
                     CONTRACT DATE <ArrowUpDown className="w-3 h-3" />
                   </button>
@@ -1127,7 +1135,7 @@ export const OrderListScreen: React.FC = () => {
         {(serverPage.total > 0 || totalPages > 1) && (
           <div className="shrink-0 px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
             <span>
-              Showing {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} orders
+              {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} orders
             </span>
             <div className="flex items-center gap-1">
               <button
@@ -1136,7 +1144,7 @@ export const OrderListScreen: React.FC = () => {
                 onClick={() => setCurrentPageNum(p => p - 1)}
                 className="px-2.5 py-1 border border-slate-200 rounded bg-white disabled:opacity-40"
               >
-                Previous
+                Prev
               </button>
               <span className="px-2 font-medium">{currentPageNum} / {totalPages}</span>
               <button

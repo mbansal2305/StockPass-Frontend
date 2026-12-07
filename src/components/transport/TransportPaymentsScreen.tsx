@@ -1012,7 +1012,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               <th className="sticky left-[62px] top-0 z-40 w-[45px] bg-slate-50 px-2 py-2">Load Date</th>
               <th className="sticky left-[107px] top-0 z-40 w-[95px] bg-slate-50 px-1 py-2">Bill</th>
               <th className="sticky left-[202px] top-0 z-40 w-[80px] bg-slate-50 px-1 py-2">Vehicle</th>
-              <th className="sticky left-[282px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route</th>
+              <th className="sticky left-[282px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route (To / From)</th>
               <th className="sticky left-[392px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
               <th className="sticky top-0 z-30 w-[90px] bg-slate-50 px-2 py-2 text-right">Rcvd Wt</th>
               <th className="sticky top-0 z-30 w-[160px] bg-slate-50 px-2 py-2">Unload Date</th>
@@ -1375,7 +1375,7 @@ export const TransportPaymentsScreen: React.FC = () => {
       {(serverPage.total > 0 || totalPages > 1) && (
         <div className="shrink-0 flex items-center justify-between rounded-b-lg border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
           <span>
-            Showing {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} transports
+            {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} transports
           </span>
           <div className="flex items-center gap-1">
             <button
@@ -1384,7 +1384,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               onClick={() => setCurrentPageNum(page => page - 1)}
               className="rounded border border-slate-200 bg-white px-2.5 py-1 disabled:opacity-40"
             >
-              Previous
+              Prev
             </button>
             <span className="px-2 font-medium">{currentPageNum} / {totalPages}</span>
             <button

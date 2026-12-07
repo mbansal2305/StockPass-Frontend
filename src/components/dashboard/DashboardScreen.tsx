@@ -101,7 +101,7 @@ export const DashboardScreen: React.FC = () => {
           <p className="text-xs text-slate-500 mt-0.5">Live status of orders and vehicle movements.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <div className="flex w-full flex-nowrap items-center justify-between gap-1 self-start sm:w-auto sm:flex-wrap sm:gap-2 sm:self-auto">
           <div className="inline-flex p-1 bg-slate-200/80 rounded-lg text-xs" role="group" aria-label="Dashboard time range">
             {dateRanges.map(range => (
               <button
@@ -109,7 +109,7 @@ export const DashboardScreen: React.FC = () => {
                 type="button"
                 onClick={() => setTimeRange(range.value)}
                 aria-pressed={timeRange === range.value}
-                className={`px-2.5 py-1 rounded font-medium cursor-pointer transition-colors ${
+                className={`px-1.5 py-1 rounded font-medium cursor-pointer transition-colors sm:px-2.5 ${
                   timeRange === range.value ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -117,26 +117,38 @@ export const DashboardScreen: React.FC = () => {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <button
               type="button"
               onClick={() => navigate('order-form')}
               aria-label="Create new order"
-              className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer sm:px-3"
             >
-              <Plus className="w-3.5 h-3.5" />
-              New
-              <ShoppingCart className="w-3.5 h-3.5" />
+              <span className="hidden items-center gap-1 sm:inline-flex">
+                <Plus className="w-3.5 h-3.5" />
+                New Order
+              </span>
+              <span className="inline-flex items-center gap-1 sm:hidden">
+                <Plus className="w-3.5 h-3.5" />
+                New
+                <ShoppingCart className="w-3.5 h-3.5" />
+              </span>
             </button>
             <button
               type="button"
               onClick={() => navigate('transport-form', { returnTo: 'transport' })}
               aria-label="Create new transport"
-              className="inline-flex items-center gap-1 px-3 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer sm:px-3"
             >
-              <Plus className="w-3.5 h-3.5" />
-              New
-              <Truck className="w-3.5 h-3.5" />
+              <span className="hidden items-center gap-1 sm:inline-flex">
+                <Plus className="w-3.5 h-3.5" />
+                New Transport
+              </span>
+              <span className="inline-flex items-center gap-1 sm:hidden">
+                <Plus className="w-3.5 h-3.5" />
+                New
+                <Truck className="w-3.5 h-3.5" />
+              </span>
             </button>
           </div>
         </div>

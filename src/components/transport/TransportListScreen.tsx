@@ -156,6 +156,8 @@ export const TransportListScreen: React.FC = () => {
   // Pagination
   const [currentPageNum, setCurrentPageNum] = useState(1);
   const pageSize = 100;
+  const [selectedTransportIds, setSelectedTransportIds] = useState<string[]>([]);
+  const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
   const [reloadSequence, setReloadSequence] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -334,6 +336,7 @@ export const TransportListScreen: React.FC = () => {
 
   useEffect(() => {
     let isCurrent = true;
+    setSelectedTransportIds([]);
     setIsLoading(true);
     setLoadError('');
     transportsApi.listPaginated({
@@ -414,6 +417,51 @@ export const TransportListScreen: React.FC = () => {
 
     return sortOptionalStrings(serverPage.results, item => item[sort.field], sort.ascending);
   }, [serverPage.results, sort]);
+  const selectedTransports = useMemo(
+    () => paginatedTransports.filter(transport => selectedTransportIds.includes(transport.id)),
+    [paginatedTransports, selectedTransportIds]
+  );
+  const selectedCommodityTotals = useMemo(() => {
+    const totals = new Map<string, {
+      key: string;
+      commodityName: string;
+      commodityType?: string;
+      grossWeightQtl: number;
+      bags: number;
+    }>();
+
+    selectedTransports.forEach(transport => {
+      const commodityName = transport.commodityName || '-';
+      const commodityType = transport.commodityType || undefined;
+      const key = `${transport.commodityId || commodityName}\u0000${commodityType || ''}`;
+      const total = totals.get(key) || {
+        key,
+        commodityName,
+        commodityType,
+        grossWeightQtl: 0,
+        bags: 0
+      };
+      const grossWeight = Number(transport.grossWeight);
+      const bags = Number(transport.bagNumbers);
+
+      total.grossWeightQtl += quantityToQuintals(
+        Number.isFinite(grossWeight) ? grossWeight : 0,
+        transport.grossWeightUnit || 'quintal'
+      );
+      total.bags += Number.isFinite(bags) ? bags : 0;
+      totals.set(key, total);
+    });
+
+    return Array.from(totals.values());
+  }, [selectedTransports]);
+  const allPageSelected = paginatedTransports.length > 0
+    && paginatedTransports.every(transport => selectedTransportIds.includes(transport.id));
+
+  useEffect(() => {
+    if (selectAllCheckboxRef.current) {
+      selectAllCheckboxRef.current.indeterminate = selectedTransports.length > 0 && !allPageSelected;
+    }
+  }, [allPageSelected, selectedTransports.length]);
 
   const toggleSort = (field: SortField) => {
     setSort(current => ({
@@ -527,11 +575,19 @@ export const TransportListScreen: React.FC = () => {
           <button
             type="button"
             aria-keyshortcuts="N"
+            aria-label="New transport"
             onClick={() => navigate('transport-form', { returnTo: 'transport' })}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-semibold shadow-xs cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
-            New Transport
+            <span className="hidden items-center gap-1.5 sm:inline-flex">
+              <Plus className="w-3.5 h-3.5" />
+              New Transport
+            </span>
+            <span className="inline-flex items-center gap-1.5 sm:hidden">
+              <Plus className="w-3.5 h-3.5" />
+              New
+              <Truck className="w-3.5 h-3.5" />
+            </span>
           </button>
         </div>
       </div>
@@ -819,16 +875,63 @@ export const TransportListScreen: React.FC = () => {
 
       {/* Transport Table */}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white rounded-xl border border-slate-200 shadow-2xs overflow-visible">
+        {selectedTransports.length > 0 && (
+          <div className="shrink-0 border-b border-blue-100 bg-blue-50/70 px-2 py-1.5 sm:px-3 sm:py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 truncate text-[11px] font-semibold text-slate-800">
+                Selected totals <span className="font-normal text-slate-500">· {selectedTransports.length} {selectedTransports.length === 1 ? 'row' : 'rows'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedTransportIds([])}
+                className="shrink-0 text-[11px] font-semibold text-blue-700 hover:text-blue-900"
+              >
+                Clear selection
+              </button>
+            </div>
+            <div className="mt-1 flex min-w-0 gap-1.5 overflow-x-auto whitespace-nowrap pb-0.5">
+              {selectedCommodityTotals.map(total => (
+                <div
+                  key={total.key}
+                  className="shrink-0 rounded border border-blue-100 bg-white px-2 py-1 text-[11px] leading-4"
+                >
+                  <span className="font-semibold text-slate-800">
+                    {total.commodityName}{total.commodityType ? ` (${total.commodityType})` : ''}
+                  </span>
+                  <span className="ml-1.5 tabular-nums text-slate-600">
+                    {total.grossWeightQtl.toLocaleString('en-IN', { maximumFractionDigits: 2 })} Qtl
+                    <span className="mx-1 text-slate-300">·</span>
+                    {total.bags.toLocaleString('en-IN', { maximumFractionDigits: 2 })} bags
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
         <div ref={actionMenuScrollRef} className="min-h-0 min-w-0 flex-1 overflow-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
+                <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">
+                  <input
+                    ref={selectAllCheckboxRef}
+                    type="checkbox"
+                    checked={allPageSelected}
+                    disabled={isLoading || paginatedTransports.length === 0}
+                    onChange={event => {
+                      setSelectedTransportIds(event.target.checked ? paginatedTransports.map(transport => transport.id) : []);
+                    }}
+                    aria-label="Select all transports on this page"
+                    title="Select all transports on this page"
+                    className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-blue-600 disabled:cursor-not-allowed"
+                  />
+                </th>
                 <th
                   aria-sort={sort?.field === 'loadingDate' ? (sort.ascending ? 'ascending' : 'descending') : undefined}
                   className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
                 >
                   <button type="button" onClick={() => toggleSort('loadingDate')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                    Loading Date <ArrowUpDown className="w-3 h-3" />
+                    LOAD DATE <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
                 <th
@@ -836,24 +939,24 @@ export const TransportListScreen: React.FC = () => {
                   className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
                 >
                   <button type="button" onClick={() => toggleSort('billNumber')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                    Bill <ArrowUpDown className="w-3 h-3" />
+                    BILL<ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">Vehicle No</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Commodity</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Route (To / From)</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Gross Weight</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Bharti (Kg)</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Received Weight</th>
+                <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">VEHICLE</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">COMMODITY</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ROUTE (TO / FROM)</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">GROSS WEIGHT</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">BHARTI (KG)</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">RECEIVED WEIGHT</th>
                 <th
                   aria-sort={sort?.field === 'unloadDate' ? (sort.ascending ? 'ascending' : 'descending') : undefined}
                   className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
                 >
                   <button type="button" onClick={() => toggleSort('unloadDate')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                    Unload Date <ArrowUpDown className="w-3 h-3" />
+                    UNLOAD DATE <ArrowUpDown className="w-3 h-3" />
                   </button>
                 </th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Gate Pass</th>
+                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">GATE PASS</th>
                 {/* <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Status</th> */}
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Actions</th>
               </tr>
@@ -861,11 +964,11 @@ export const TransportListScreen: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-500">Loading transports...</td>
+                  <td colSpan={12} className="py-12 text-center text-slate-500">Loading transports...</td>
                 </tr>
               ) : loadError ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center">
+                  <td colSpan={12} className="py-12 text-center">
                     <p className="text-red-600 font-medium">{loadError}</p>
                     <button
                       type="button"
@@ -878,7 +981,7 @@ export const TransportListScreen: React.FC = () => {
                 </tr>
               ) : paginatedTransports.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center">
+                  <td colSpan={12} className="py-12 text-center">
                     <p className="text-slate-500 font-medium">No transport entries found matching criteria</p>
                     <button
                       type="button"
@@ -960,6 +1063,19 @@ export const TransportListScreen: React.FC = () => {
                       }}
                       className={`${rowBgClass} transition-colors cursor-pointer`}
                     >
+                      <td className="px-3 py-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedTransportIds.includes(t.id)}
+                          onChange={event => {
+                            setSelectedTransportIds(current => event.target.checked
+                              ? [...current, t.id]
+                              : current.filter(id => id !== t.id));
+                          }}
+                          aria-label={`Select transport ${t.billNumber}`}
+                          className="h-4 w-4 cursor-pointer rounded border-slate-300 accent-blue-600"
+                        />
+                      </td>
                       {/* Loading Date */}
                       <td className="px-4 py-3 text-slate-600 tabular-nums whitespace-nowrap">
                         {formatTransportListDate(t.loadingDate)}
@@ -1244,7 +1360,7 @@ export const TransportListScreen: React.FC = () => {
         {(serverPage.total > 0 || totalPages > 1) && (
           <div className="shrink-0 px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
             <span>
-              Showing {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} transports
+              {serverPage.total === 0 ? 0 : (currentPageNum - 1) * pageSize + 1} to {Math.min(currentPageNum * pageSize, serverPage.total)} of {serverPage.total} transports
             </span>
             <div className="flex items-center gap-1">
               <button
@@ -1253,7 +1369,7 @@ export const TransportListScreen: React.FC = () => {
                 onClick={() => setCurrentPageNum(p => p - 1)}
                 className="px-2.5 py-1 border border-slate-200 rounded bg-white disabled:opacity-40"
               >
-                Previous
+                Prev
               </button>
               <span className="px-2 font-medium">{currentPageNum} / {totalPages}</span>
               <button

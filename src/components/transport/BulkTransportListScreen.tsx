@@ -137,7 +137,7 @@ export const BulkTransportListScreen: React.FC = () => {
                     className="sticky top-0 z-10 bg-slate-50 px-4 py-3"
                   >
                     <button type="button" onClick={() => toggleSort('loadingDate')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                      LOADING DATE <ArrowUpDown className="w-3 h-3" />
+                      LOAD DATE <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
                   <th
@@ -145,10 +145,10 @@ export const BulkTransportListScreen: React.FC = () => {
                     className="sticky top-0 z-10 w-[140px] max-w-[140px] bg-slate-50 px-2 py-3"
                   >
                     <button type="button" onClick={() => toggleSort('billNumber')} className="flex items-center gap-1 cursor-pointer hover:text-slate-900">
-                      BILL NO <ArrowUpDown className="w-3 h-3" />
+                      BILL<ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
-                  <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">Vehicle No</th>
+                  <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">Vehicle</th>
                   <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Commodity</th>
                   <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Route (To / From)</th>
                   <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Gross Weight</th>
@@ -348,10 +348,10 @@ export const BulkTransportListScreen: React.FC = () => {
 
         <footer className="shrink-0 flex items-center justify-between border-t border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-600">
           <span>
-            Showing {total === 0 ? 0 : (pageNumber - 1) * PAGE_SIZE + 1} to {Math.min(pageNumber * PAGE_SIZE, total)} of {total} bulk transports
+            {total === 0 ? 0 : (pageNumber - 1) * PAGE_SIZE + 1} to {Math.min(pageNumber * PAGE_SIZE, total)} of {total} bulk transports
           </span>
           <div className="flex items-center gap-2">
-            <button type="button" disabled={loading || pageNumber <= 1} onClick={() => setPageNumber(current => Math.max(1, current - 1))} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" />Previous</button>
+            <button type="button" disabled={loading || pageNumber <= 1} onClick={() => setPageNumber(current => Math.max(1, current - 1))} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="h-3.5 w-3.5" />Prev</button>
             <button type="button" disabled={loading || pageNumber >= totalPages} onClick={() => setPageNumber(current => Math.min(totalPages, current + 1))} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-40">Next<ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
         </footer>
