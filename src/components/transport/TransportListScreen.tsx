@@ -31,6 +31,7 @@ import { MultiSearchableSelect } from '../common/SearchableSelect';
 import { formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
 import { sortOptionalStrings } from '../../utils/sortOptionalStrings';
 import { TransportGatePassPreview } from './TransportGatePassPreview';
+import { RouteClientButton, RouteClientDetails } from './RouteClientDetails';
 
 const toNumericIds = (ids: string[]): number[] | undefined => {
   const numericIds = ids
@@ -177,6 +178,7 @@ export const TransportListScreen: React.FC = () => {
   } | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [gatePassTransport, setGatePassTransport] = useState<Transport | null>(null);
+  const [routeClient, setRouteClient] = useState<{ id: string; name: string } | null>(null);
   const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
   const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
   const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -239,7 +241,7 @@ export const TransportListScreen: React.FC = () => {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (shouldIgnoreShortcut(event) || deleteTarget || statusChangeTarget || openActionMenuId || mobileMenuOpen) return;
+      if (shouldIgnoreShortcut(event) || deleteTarget || statusChangeTarget || openActionMenuId || mobileMenuOpen || routeClient) return;
       const key = event.key.toLowerCase();
       if (key === 'x') {
         event.preventDefault();
@@ -264,7 +266,7 @@ export const TransportListScreen: React.FC = () => {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [deleteTarget, statusChangeTarget, openActionMenuId, mobileMenuOpen, navigate, filtersCollapsed, handleResetFilters]);
+  }, [deleteTarget, statusChangeTarget, openActionMenuId, mobileMenuOpen, routeClient, navigate, filtersCollapsed, handleResetFilters]);
 
   useLayoutEffect(() => {
     if (filtersCollapsed || !focusSearchAfterExpand.current) return;
@@ -1150,9 +1152,12 @@ export const TransportListScreen: React.FC = () => {
                           ) : (
                             <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
                           )}
-                          <span className="truncate text-slate-900 font-semibold">
-                            {t.direction === 'inward' ? fromClient : toClient}
-                          </span>
+                          <RouteClientButton
+                            clientId={t.direction === 'inward' ? t.fromClientId : t.toClientId}
+                            name={t.direction === 'inward' ? fromClient : toClient}
+                            onSelect={(id, name) => setRouteClient({ id, name })}
+                            disabled={t.direction === 'inward' && Boolean(t.bulkTransport)}
+                          />
                         </div>
                         <div
                           className="mt-0.5 flex items-center gap-1.5 min-w-0"
@@ -1386,6 +1391,14 @@ export const TransportListScreen: React.FC = () => {
       </div>
 
       {/* Confirmation Modals */}
+      {routeClient && (
+        <RouteClientDetails
+          id={routeClient.id}
+          name={routeClient.name}
+          onClose={() => setRouteClient(null)}
+          showToast={showToast}
+        />
+      )}
       {gatePassTransport && !gatePassTransport.bulkTransport && (
         <TransportGatePassPreview
           transport={gatePassTransport}

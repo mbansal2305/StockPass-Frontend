@@ -32,6 +32,7 @@ import { MultiSearchableSelect } from '../common/SearchableSelect';
 import { formatCurrency, formatWeight, formatQuantityWithUnit, formatShortDate, getDaysRemaining } from '../../utils/formatters';
 import { PaginatedOrdersResult } from '../../api/orders';
 import { masterApi, SelectionClient, SelectionFirm } from '../../api/master';
+import { RouteClientButton, RouteClientDetails } from '../transport/RouteClientDetails';
 
 const toNumericIds = (ids: string[]): number[] | undefined => {
   const numericIds = ids
@@ -177,6 +178,7 @@ export const OrderListScreen: React.FC = () => {
   const [notesDraft, setNotesDraft] = useState('');
   const [savingNotesOrderId, setSavingNotesOrderId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  const [routeClient, setRouteClient] = useState<{ id: string; name: string } | null>(null);
   const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
   const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
   const actionMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
@@ -408,7 +410,7 @@ export const OrderListScreen: React.FC = () => {
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
-      if (shouldIgnoreShortcut(event) || deleteOrderTarget || openActionMenuId || mobileMenuOpen) return;
+      if (shouldIgnoreShortcut(event) || deleteOrderTarget || openActionMenuId || mobileMenuOpen || routeClient) return;
 
       const key = event.key.toLowerCase();
       if (showTypeSelectModal) {
@@ -439,7 +441,7 @@ export const OrderListScreen: React.FC = () => {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [showTypeSelectModal, deleteOrderTarget, openActionMenuId, mobileMenuOpen, isLabour, openOrderForm, filtersCollapsed, handleResetFilters]);
+  }, [showTypeSelectModal, deleteOrderTarget, openActionMenuId, mobileMenuOpen, routeClient, isLabour, openOrderForm, filtersCollapsed, handleResetFilters]);
 
   useLayoutEffect(() => {
     if (filtersCollapsed || !focusPartyFilterAfterExpand.current) return;
@@ -874,7 +876,11 @@ export const OrderListScreen: React.FC = () => {
                               {/* <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded mr-1.5 inline-block">
                                 From
                               </span> */}
-                              <span className="text-slate-800 font-semibold">{fromClient}</span>
+                              <RouteClientButton
+                                clientId={order.fromClientId}
+                                name={fromClient}
+                                onSelect={(id, name) => setRouteClient({ id, name })}
+                              />
                             </div>
                             <div className="mt-1 flex items-start gap-1 text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
                               <Building2 className="w-3 h-3 shrink-0" />
@@ -887,7 +893,11 @@ export const OrderListScreen: React.FC = () => {
                               {/* <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded mr-1.5 inline-block">
                                 To
                               </span> */}
-                              <span className="text-slate-800 font-semibold">{toClient}</span>
+                              <RouteClientButton
+                                clientId={order.toClientId}
+                                name={toClient}
+                                onSelect={(id, name) => setRouteClient({ id, name })}
+                              />
                             </div>
                             <div className="mt-1 flex items-start gap-1 text-[10px] font-semibold text-violet-700" title={`Billing firm: ${billingFirm}`}>
                               <Building2 className="w-3 h-3 shrink-0" />
@@ -1161,6 +1171,14 @@ export const OrderListScreen: React.FC = () => {
       </div>
 
       {/* Delete Confirmation */}
+      {routeClient && (
+        <RouteClientDetails
+          id={routeClient.id}
+          name={routeClient.name}
+          onClose={() => setRouteClient(null)}
+          showToast={showToast}
+        />
+      )}
       <ConfirmationModal
         isOpen={!!deleteOrderTarget}
         title="Delete Order"

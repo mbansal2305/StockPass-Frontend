@@ -31,3 +31,11 @@ test('master list does not send an empty search', async t => {
     entity: 'commodity', filters: {}, page: 1, page_size: 50
   }));
 });
+
+test('master get requests business client details with query parameters', async t => {
+  const client = { id: 123, name: 'Acme Traders', sec_contact: null };
+  const get = t.mock.method(apiClient, 'get', async () => ({ success: true, entity: 'businessclient', data: client }));
+
+  assert.deepEqual(await masterApi.get('businessclient', '123'), client);
+  assert.equal(get.mock.calls[0].arguments[0], '/master/get/?entity=businessclient&id=123');
+});
