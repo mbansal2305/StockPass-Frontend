@@ -406,7 +406,7 @@ export const TransportListScreen: React.FC = () => {
       await transportsApi.getBulk(bulkTransportId, { clients, commodities, orders, transporters });
       navigate(destination, {
         bulkTransportId,
-        ...(destination === 'bulk-transport' ? { returnTo: 'transport' } : {})
+        returnTo: 'transport'
       });
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Failed to load bulk transport details', 'error');

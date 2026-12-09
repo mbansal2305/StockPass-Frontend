@@ -21,6 +21,7 @@ export const OrderFormScreen: React.FC = () => {
     brokers,
     pageParams,
     navigate,
+    goBack,
     refreshData,
     showToast,
     orderAdd,
@@ -32,6 +33,9 @@ export const OrderFormScreen: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const editingOrderId = pageParams.orderId;
+  const orderDetailReturnParams = pageParams.returnTo === 'transport-detail'
+    ? { returnTo: 'transport-detail', transportId: pageParams.transportId }
+    : {};
   const existingOrder = editingOrderId ? orders.find(o => o.id === editingOrderId) : null;
   const isOwner = currentUser?.role === 'OWNER';
   const [orderLoadState, setOrderLoadState] = useState<'loading' | 'loaded' | 'failed'>(
@@ -443,7 +447,7 @@ export const OrderFormScreen: React.FC = () => {
 
       formBaseline.current = { formData, selectedTypeConfirmed, useDummySalesOrderNumber };
       setNavigationGuard(null);
-      navigate('order-detail', { orderId: saved.id });
+      navigate('order-detail', { orderId: saved.id, ...orderDetailReturnParams }, { replace: true });
     } catch (err: any) {
       showToast(err.message || 'Failed to save order', 'error');
     } finally {
@@ -476,7 +480,7 @@ export const OrderFormScreen: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('orders')}
+            onClick={() => goBack('orders')}
             className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -550,7 +554,13 @@ export const OrderFormScreen: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(existingOrder ? 'order-detail' : 'orders', { orderId: editingOrderId })}
+            onClick={() => goBack(
+              existingOrder ? 'order-detail' : 'orders',
+              {
+                orderId: editingOrderId,
+                ...(existingOrder ? orderDetailReturnParams : {})
+              }
+            )}
             className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -949,7 +959,13 @@ export const OrderFormScreen: React.FC = () => {
           <button
             type="button"
             disabled={isSubmitting}
-            onClick={() => navigate(existingOrder ? 'order-detail' : 'orders', { orderId: editingOrderId })}
+            onClick={() => goBack(
+              existingOrder ? 'order-detail' : 'orders',
+              {
+                orderId: editingOrderId,
+                ...(existingOrder ? orderDetailReturnParams : {})
+              }
+            )}
             className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancel

@@ -58,6 +58,7 @@ export const TransportDetailScreen: React.FC = () => {
     transporters,
     pageParams,
     navigate,
+    goBack,
     currentUser,
     refreshData,
     showToast,
@@ -88,10 +89,13 @@ export const TransportDetailScreen: React.FC = () => {
       <div className="bg-white rounded-xl p-8 text-center border border-slate-200">
         <p className="text-slate-600 font-medium">Transport consignment not found.</p>
         <button
-          onClick={() => navigate('transport')}
+          onClick={() => goBack(
+            pageParams.returnTo === 'order-detail' ? 'order-detail' : 'transport',
+            pageParams.returnTo === 'order-detail' ? { orderId: pageParams.orderId } : {}
+          )}
           className="mt-3 px-3 py-1.5 bg-slate-900 text-white rounded-lg text-xs font-semibold cursor-pointer"
         >
-          Return to Transport List
+          {pageParams.returnTo === 'order-detail' ? 'Return to Order' : 'Return to Transport List'}
         </button>
       </div>
     );
@@ -172,7 +176,12 @@ export const TransportDetailScreen: React.FC = () => {
     if (isOwnerOnlyStatus && !isOwner) return;
     try {
       await transportGet(transport.id);
-      navigate('transport-form', { transportId: transport.id, returnTo: 'transport-detail' });
+      navigate('transport-form', {
+        transportId: transport.id,
+        returnTo: 'transport-detail',
+        detailReturnTo: pageParams.returnTo,
+        detailReturnOrderId: pageParams.orderId
+      });
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Failed to load transport details', 'error');
     }
@@ -185,7 +194,7 @@ export const TransportDetailScreen: React.FC = () => {
       await refreshData();
       setDeleteConfirmationOpen(false);
       showToast(`Transport consignment ${transport.billNumber} removed`, 'info');
-      navigate('transport');
+      goBack('transport');
     } catch (error: any) {
       showToast(error.message || 'Failed to delete transport', 'error');
     }
@@ -198,7 +207,10 @@ export const TransportDetailScreen: React.FC = () => {
         <div className="flex items-start gap-3">
           <button
             type="button"
-            onClick={() => navigate('transport')}
+            onClick={() => goBack(
+              pageParams.returnTo === 'order-detail' ? 'order-detail' : 'transport',
+              pageParams.returnTo === 'order-detail' ? { orderId: pageParams.orderId } : {}
+            )}
             className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -655,13 +667,21 @@ export const TransportDetailScreen: React.FC = () => {
                     tabIndex={item.orderId ? 0 : undefined}
                     onClick={event => {
                       if (!item.orderId || (event.target as HTMLElement).closest('button, a, input, select')) return;
-                      navigate('order-detail', { orderId: item.orderId });
+                      navigate('order-detail', {
+                        orderId: item.orderId,
+                        returnTo: 'transport-detail',
+                        transportId: transport.id
+                      });
                     }}
                     onKeyDown={event => {
                       if (!item.orderId || event.target !== event.currentTarget) return;
                       if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        navigate('order-detail', { orderId: item.orderId });
+                        navigate('order-detail', {
+                          orderId: item.orderId,
+                          returnTo: 'transport-detail',
+                          transportId: transport.id
+                        });
                       }
                     }}
                     aria-label={item.orderId ? `View order ${orderNumber}` : undefined}
@@ -671,7 +691,11 @@ export const TransportDetailScreen: React.FC = () => {
                       {item.orderId ? (
                         <button
                           type="button"
-                          onClick={() => navigate('order-detail', { orderId: item.orderId })}
+                          onClick={() => navigate('order-detail', {
+                            orderId: item.orderId,
+                            returnTo: 'transport-detail',
+                            transportId: transport.id
+                          })}
                           className="hover:text-blue-600 cursor-pointer"
                         >
                           <span className={isSalesOrder && ord?.isDummy

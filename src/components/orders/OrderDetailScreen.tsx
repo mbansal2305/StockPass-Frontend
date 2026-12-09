@@ -29,6 +29,7 @@ export const OrderDetailScreen: React.FC = () => {
     transports,
     pageParams,
     navigate,
+    goBack,
     currentUser,
     orderGet,
     transportGet,
@@ -108,10 +109,15 @@ export const OrderDetailScreen: React.FC = () => {
           )}
           <button
             type="button"
-            onClick={() => navigate('orders', { orderType: pageParams.orderType })}
+            onClick={() => goBack(
+              pageParams.returnTo === 'transport-detail' ? 'transport-detail' : 'orders',
+              pageParams.returnTo === 'transport-detail'
+                ? { transportId: pageParams.transportId }
+                : { orderType: pageParams.orderType }
+            )}
             className="px-3 py-1.5 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer"
           >
-            Return to Orders
+            {pageParams.returnTo === 'transport-detail' ? 'Return to Transport' : 'Return to Orders'}
           </button>
         </div>
       </div>
@@ -167,7 +173,12 @@ export const OrderDetailScreen: React.FC = () => {
         showToast('Only an owner can edit a completed order', 'error');
         return;
       }
-      navigate('order-form', { orderId: order.id });
+      navigate('order-form', {
+        orderId: order.id,
+        ...(pageParams.returnTo === 'transport-detail'
+          ? { returnTo: 'transport-detail', transportId: pageParams.transportId }
+          : {})
+      });
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Failed to load order details', 'error');
     } finally {
@@ -177,14 +188,22 @@ export const OrderDetailScreen: React.FC = () => {
 
   const handleViewTransport = async (transportId: string, isBulk = false) => {
     if (isBulk) {
-      navigate('bulk-transport-detail', { bulkTransportId: transportId });
+      navigate('bulk-transport-detail', {
+        bulkTransportId: transportId,
+        returnTo: 'order-detail',
+        orderId: order.id
+      });
       return;
     }
 
     setLoadingTransportId(transportId);
     try {
       await transportGet(transportId);
-      navigate('transport-detail', { transportId });
+      navigate('transport-detail', {
+        transportId,
+        returnTo: 'order-detail',
+        orderId: order.id
+      });
     } catch (error: unknown) {
       showToast(error instanceof Error ? error.message : 'Failed to load transport details', 'error');
     } finally {
@@ -199,7 +218,12 @@ export const OrderDetailScreen: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate('orders', { orderType: order.type })}
+            onClick={() => goBack(
+              pageParams.returnTo === 'transport-detail' ? 'transport-detail' : 'orders',
+              pageParams.returnTo === 'transport-detail'
+                ? { transportId: pageParams.transportId }
+                : { orderType: order.type }
+            )}
             className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -436,9 +460,9 @@ export const OrderDetailScreen: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
-                <th className="px-2 py-2">Loading Date</th>
-                <th className="px-2 py-2">Bill No</th>
-                <th className="px-2 py-2">Vehicle Number / Count</th>
+                <th className="px-2 py-2">Load Date</th>
+                <th className="px-2 py-2">Bill</th>
+                <th className="px-2 py-2">Vehicle</th>
                 <th className="px-2 py-2 pr-0">Transporter</th>
                 <th className="px-2 py-2 pl-0 text-right">Gross Wt ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
                 <th className="px-2 py-2 pr-4 text-right">Order Entry ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
@@ -504,8 +528,8 @@ export const OrderDetailScreen: React.FC = () => {
                           <div className="text-[10px] text-slate-500">From {t.fromClientCount ?? 0} Locations</div>
                         )}
                       </td>
-                      <td className="px-2 py-2 pr-0 text-slate-700" title={transporterName}>
-                        {transporterName.length > 16 ? `${transporterName.slice(0, 16)}...` : transporterName}
+                      <td className="max-w-[10rem] truncate px-2 py-2 pr-0 text-slate-700" title={transporterName}>
+                        {transporterName.length > 25 ? `${transporterName.slice(0, 25)}...` : transporterName}
                       </td>
                       <td className="px-2 py-2 pl-0 text-right font-semibold text-blue-700 tabular-nums">
                         {formatQuantityWithUnit(convertTransportWeightToOrderUnit(t.grossWeight, t.grossWeightUnit), order.unit)}

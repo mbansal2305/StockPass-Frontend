@@ -72,6 +72,7 @@ export const TransportFormScreen: React.FC = () => {
     transporters,
     pageParams,
     navigate,
+    goBack,
     refreshData,
     transportGet,
     showToast,
@@ -84,6 +85,9 @@ export const TransportFormScreen: React.FC = () => {
   const returnPage = pageParams.returnTo === 'transport-detail' || pageParams.returnTo === 'transport-payments'
     ? pageParams.returnTo
     : 'transport';
+  const detailReturnParams = pageParams.detailReturnTo === 'order-detail'
+    ? { returnTo: 'order-detail', orderId: pageParams.detailReturnOrderId }
+    : {};
 
   // Context prefill from order if navigated via "Create Transport" button
   const prefillCommodityId = pageParams.prefillCommodityId;
@@ -784,7 +788,10 @@ export const TransportFormScreen: React.FC = () => {
       showToast(existingTransport ? 'Consignment updated' : 'Transport created successfully', 'success');
       formBaseline.current = JSON.stringify([formData, items]);
       setNavigationGuard(null);
-      navigate('transport-detail', { transportId: savedTransport.id });
+      navigate('transport-detail', {
+        transportId: savedTransport.id,
+        ...detailReturnParams
+      }, { replace: true });
     } catch (err: any) {
       showToast(
         saveCompleted
@@ -818,7 +825,10 @@ export const TransportFormScreen: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(returnPage, { transportId: editingTransportId })}
+            onClick={() => goBack(returnPage, {
+              transportId: editingTransportId,
+              ...(returnPage === 'transport-detail' ? detailReturnParams : {})
+            })}
             className="p-1.5 bg-white border border-slate-200 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -1444,7 +1454,10 @@ export const TransportFormScreen: React.FC = () => {
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="button"
-            onClick={() => navigate(returnPage, { transportId: editingTransportId })}
+            onClick={() => goBack(returnPage, {
+              transportId: editingTransportId,
+              ...(returnPage === 'transport-detail' ? detailReturnParams : {})
+            })}
             className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 hover:bg-slate-200/50 rounded-lg transition-colors cursor-pointer"
           >
             Cancel

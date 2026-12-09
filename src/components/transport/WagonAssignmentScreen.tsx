@@ -88,7 +88,7 @@ const AssignmentStatusSelect: React.FC<AssignmentStatusSelectProps> = ({ id, sta
 };
 
 export const WagonAssignmentScreen: React.FC = () => {
-  const { pageParams, navigate, showToast, setNavigationGuard } = useApp();
+  const { pageParams, navigate, goBack, showToast, setNavigationGuard } = useApp();
   const bulkId = String(pageParams.bulkTransportId || '');
   const fetchExisting = useRef(pageParams.wagonAssignmentStatus != null);
   const popoverAnchor = useRef<HTMLElement | null>(null);
@@ -398,7 +398,7 @@ export const WagonAssignmentScreen: React.FC = () => {
       <p>{error}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setReload(value => value + 1)} className="rounded-lg border border-slate-300 px-4 py-2 text-slate-700">Retry</button>
-        <button type="button" onClick={() => navigate('bulk-transport-list')} className="rounded-lg border border-slate-300 px-4 py-2 text-slate-700">Back to bulk transports</button>
+        <button type="button" onClick={() => goBack('bulk-transport-list')} className="rounded-lg border border-slate-300 px-4 py-2 text-slate-700">Back to bulk transports</button>
       </div>
       {discardModal}
     </div>
@@ -407,7 +407,7 @@ export const WagonAssignmentScreen: React.FC = () => {
   return (
     <div className="mx-auto w-full min-w-0 max-w-5xl space-y-3 pb-6">
       <header className="flex min-w-0 items-center gap-2">
-        <button type="button" onClick={() => navigate('bulk-transport-list')} aria-label="Back to bulk transports" className="shrink-0 rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></button>
+        <button type="button" onClick={() => goBack('bulk-transport-list')} aria-label="Back to bulk transports" className="shrink-0 rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></button>
         <div className="min-w-0 flex-1">
           <h1 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-base font-bold text-slate-900 sm:text-xl"><TrainFront className="h-4 w-4 shrink-0 text-blue-600 sm:h-5 sm:w-5" /><span className="truncate">Manage Wagons</span></h1>
           <p className="mt-1 truncate text-sm text-slate-500">{pageParams.bulkTitle || `Bulk transport ${bulkId}`}</p>

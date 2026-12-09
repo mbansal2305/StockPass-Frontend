@@ -58,6 +58,8 @@ export interface ToastMessage {
 type NamedEntity = { id: string; name: string };
 type NavigationAction = () => void | Promise<void>;
 type NavigationGuard = (proceed: NavigationAction) => boolean;
+type NavigationEntry = { page: NavigationPage; params: Record<string, any> };
+type NavigationOptions = { replace?: boolean };
 
 export interface OrderListFilterState {
   searchTerm: string;
@@ -132,7 +134,8 @@ interface AppContextType {
   // Navigation
   currentPage: NavigationPage;
   pageParams: Record<string, any>;
-  navigate: (page: NavigationPage, params?: Record<string, any>) => void;
+  navigate: (page: NavigationPage, params?: Record<string, any>, options?: NavigationOptions) => void;
+  goBack: (fallbackPage?: NavigationPage, fallbackParams?: Record<string, any>) => void;
   orderListFilterState: OrderListFilterState | null;
   setOrderListFilterState: React.Dispatch<React.SetStateAction<OrderListFilterState | null>>;
   transportListFilterState: TransportListFilterState | null;
@@ -202,6 +205,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [currentPage, setCurrentPage] = useState<NavigationPage>('dashboard');
   const [pageParams, setPageParams] = useState<Record<string, any>>({});
+  const currentNavigation = useRef<NavigationEntry>({ page: 'dashboard', params: {} });
+  const navigationHistory = useRef<NavigationEntry[]>([]);
   const [orderListFilterState, setOrderListFilterState] = useState<OrderListFilterState | null>(null);
   const [transportListFilterState, setTransportListFilterState] = useState<TransportListFilterState | null>(null);
   const [transportPaymentsFilterState, setTransportPaymentsFilterState] = useState<TransportPaymentsFilterState | null>(null);
@@ -391,15 +396,50 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     initSession();
   }, []);
 
-  const navigate = (page: NavigationPage, params: Record<string, any> = {}) => {
+  const commitNavigation = (entry: NavigationEntry, replace = false) => {
+    const current = currentNavigation.current;
+    const isSameRoute = current.page === entry.page
+      && JSON.stringify(current.params) === JSON.stringify(entry.params);
+    if (!replace && !isSameRoute) navigationHistory.current.push(current);
+    currentNavigation.current = entry;
+    setCurrentPage(entry.page);
+    setPageParams(entry.params);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const navigate = (
+    page: NavigationPage,
+    params: Record<string, any> = {},
+    options: NavigationOptions = {}
+  ) => {
     // Role-based route guard
     if (page === 'employees' && currentUser?.role !== 'OWNER') {
       showToast('Only owners can manage employees', 'error');
       return;
     }
+    const proceed = () => commitNavigation({ page, params }, options.replace);
+    if (navigationGuard.current && !navigationGuard.current(proceed)) return;
+    proceed();
+  };
+
+  const goBack = (
+    fallbackPage?: NavigationPage,
+    fallbackParams: Record<string, any> = {}
+  ) => {
+    const previous = navigationHistory.current[navigationHistory.current.length - 1];
+    if (!previous) {
+      if (fallbackPage) navigate(fallbackPage, fallbackParams, { replace: true });
+      return;
+    }
+
     const proceed = () => {
-      setCurrentPage(page);
-      setPageParams(params);
+      if (navigationHistory.current[navigationHistory.current.length - 1] === previous) {
+        navigationHistory.current.pop();
+      }
+      currentNavigation.current = previous;
+      setCurrentPage(previous.page);
+      setPageParams(previous.params);
       setMobileMenuOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -454,6 +494,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const proceed = async () => {
       await authApi.logout();
       setCurrentUser(null);
+      navigationHistory.current = [];
+      currentNavigation.current = { page: 'dashboard', params: {} };
+      setCurrentPage('dashboard');
+      setPageParams({});
       setOrderListFilterState(null);
       setTransportListFilterState(null);
       setTransportPaymentsFilterState(null);
@@ -757,6 +801,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentPage,
         pageParams,
         navigate,
+        goBack,
         orderListFilterState,
         setOrderListFilterState,
         transportListFilterState,

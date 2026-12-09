@@ -13,7 +13,7 @@ const getRateUnitLabel = (unit?: string): string => {
 };
 
 export const BulkTransportDetailScreen: React.FC = () => {
-  const { pageParams, navigate, clients, commodities, orders, transporters, refreshData, showToast } = useApp();
+  const { pageParams, navigate, goBack, clients, commodities, orders, transporters, refreshData, showToast } = useApp();
   const lookupsRef = useRef({ clients, commodities, orders, transporters });
   lookupsRef.current = { clients, commodities, orders, transporters };
   const bulkTransportId = pageParams.bulkTransportId ? String(pageParams.bulkTransportId) : '';
@@ -66,7 +66,7 @@ export const BulkTransportDetailScreen: React.FC = () => {
       await transportsApi.deleteBulk(bulk.id);
       await refreshData();
       showToast(`Deleted bulk transport ${bulk.title}`, 'success');
-      navigate('bulk-transport-list');
+      goBack('bulk-transport-list');
     } catch (deleteError: unknown) {
       showToast(deleteError instanceof Error ? deleteError.message : 'Failed to delete bulk transport', 'error');
     } finally {
@@ -104,8 +104,19 @@ export const BulkTransportDetailScreen: React.FC = () => {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
         <p className="font-medium text-slate-600">{error || 'Bulk transport not found.'}</p>
-        <button type="button" onClick={() => navigate('bulk-transport-list')} className="mt-3 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white">
-          Return to Bulk Transport List
+        <button
+          type="button"
+          onClick={() => goBack(
+            pageParams.returnTo === 'order-detail'
+              ? 'order-detail'
+              : pageParams.returnTo === 'transport'
+                ? 'transport'
+                : 'bulk-transport-list',
+            pageParams.returnTo === 'order-detail' ? { orderId: pageParams.orderId } : {}
+          )}
+          className="mt-3 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+        >
+          {pageParams.returnTo === 'order-detail' ? 'Return to Order' : 'Return to Bulk Transport List'}
         </button>
       </div>
     );
@@ -154,7 +165,19 @@ export const BulkTransportDetailScreen: React.FC = () => {
     <div className="space-y-5">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="flex items-start gap-3">
-          <button type="button" onClick={() => navigate('bulk-transport-list')} aria-label="Back to bulk transports" className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900">
+          <button
+            type="button"
+            onClick={() => goBack(
+              pageParams.returnTo === 'order-detail'
+                ? 'order-detail'
+                : pageParams.returnTo === 'transport'
+                  ? 'transport'
+                  : 'bulk-transport-list',
+              pageParams.returnTo === 'order-detail' ? { orderId: pageParams.orderId } : {}
+            )}
+            aria-label="Back to bulk transports"
+            className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+          >
             <ArrowLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0">
