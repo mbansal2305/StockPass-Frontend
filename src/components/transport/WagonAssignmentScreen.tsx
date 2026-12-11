@@ -405,7 +405,7 @@ export const WagonAssignmentScreen: React.FC = () => {
   );
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl space-y-3 pb-6">
+    <div className="flex h-full min-h-0 w-full min-w-0 flex-col gap-3 overflow-y-auto pb-2">
       <header className="flex min-w-0 items-center gap-2">
         <button type="button" onClick={() => goBack('bulk-transport-list')} aria-label="Back to bulk transports" className="shrink-0 rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50"><ArrowLeft className="h-4 w-4" /></button>
         <div className="min-w-0 flex-1">

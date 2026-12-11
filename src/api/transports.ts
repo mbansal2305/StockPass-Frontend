@@ -153,6 +153,7 @@ export interface BulkTransportListItem {
   billNumber?: string;
   order?: string;
   billingFirm?: string;
+  destinationId?: string;
   destination?: string;
   fromClientCount: number;
   grossWeight: number;
@@ -752,7 +753,8 @@ export const transportsApi = {
         billNumber: item.bill_no == null ? undefined : String(item.bill_no),
         order: item.order == null ? undefined : String(item.order),
         billingFirm: item.billing_firm == null ? undefined : String(item.billing_firm),
-        destination: item.to_client == null ? undefined : String(item.to_client),
+        destinationId: relationId(item.to_client_id ?? item.toClientId ?? item.to_client),
+        destination: relationName(item.to_client) ?? item.to_client_name ?? item.toClientName ?? (item.to_client == null ? undefined : String(item.to_client)),
         fromClientCount: Number(item.from_client_nos ?? item.fromClientNos) || 0,
         grossWeight: Number(item.gross_wt ?? item.grossWeight) || 0,
         grossWeightUnit: item.gross_wt_unit ?? item.grossWeightUnit ?? undefined,

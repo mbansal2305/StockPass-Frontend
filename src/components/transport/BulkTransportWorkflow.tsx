@@ -75,7 +75,8 @@ const serializeBulkTransportForm = (form: {
 });
 
 export const BulkTransportWorkflow: React.FC = () => {
-  const { orders, commodities, clients, transporters, pageParams, navigate, goBack, refreshData, showToast, setNavigationGuard } = useApp();
+  const { currentUser, orders, commodities, clients, transporters, pageParams, navigate, goBack, refreshData, showToast, setNavigationGuard } = useApp();
+  const isOwner = currentUser?.role === 'OWNER';
   const returnPage = pageParams.returnTo === 'bulk-transport-list' ? 'bulk-transport-list' : 'transport';
   const editingBulkId = pageParams.bulkTransportId ? String(pageParams.bulkTransportId) : '';
   const [loadingDate, setLoadingDate] = useState(today());
@@ -92,6 +93,7 @@ export const BulkTransportWorkflow: React.FC = () => {
   const [transporterId, setTransporterId] = useState(DIRECT_TRANSPORT);
   const [destinationId, setDestinationId] = useState('');
   const [status, setStatus] = useState<TransportStatus>('PENDING');
+  const [loadedBulkStatus, setLoadedBulkStatus] = useState<TransportStatus | null>(null);
   const [orderOptions, setOrderOptions] = useState<Order[]>(orders);
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
   const [billingFirms, setBillingFirms] = useState<TransportClientOption[]>([]);
@@ -110,6 +112,8 @@ export const BulkTransportWorkflow: React.FC = () => {
   const [loadingBulk, setLoadingBulk] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [summaryCollapsed, setSummaryCollapsed] = useState(true);
+  const isPaidBulk = loadedBulkStatus?.toUpperCase() === 'PAID';
+  const readOnlyBulk = Boolean(editingBulkId && (!loadedBulkStatus || (isPaidBulk && !isOwner)));
   const currentFormSnapshot = serializeBulkTransportForm({
     loadingDate,
     unloadingDate,
@@ -172,6 +176,7 @@ export const BulkTransportWorkflow: React.FC = () => {
     if (!editingBulkId || !lookupsReady) return;
     let cancelled = false;
     setLoadingBulk(true);
+    setLoadedBulkStatus(null);
     transportsApi.getBulk(editingBulkId, { clients, commodities, orders: orderOptions, transporters: agencyOptions })
       .then((bulk: BulkTransportDetail) => {
         if (cancelled) return;
@@ -236,6 +241,7 @@ export const BulkTransportWorkflow: React.FC = () => {
         const nextTransporterId = bulk.transporterId || firstTransport?.transporterId || DIRECT_TRANSPORT;
         const nextDestinationId = bulk.toClientId || firstTransport?.toClientId || '';
         const nextStatus = bulk.status || firstTransport?.status || 'PENDING';
+        setLoadedBulkStatus(nextStatus);
         setLoadingDate(nextLoadingDate);
         setUnloadingDate(nextUnloadingDate);
         setBillNumber(nextBillNumber);
@@ -397,6 +403,15 @@ export const BulkTransportWorkflow: React.FC = () => {
 
   const handleSave = async () => {
     if (isSaving) return;
+    if (editingBulkId && (!loadedBulkStatus || (isPaidBulk && !isOwner))) {
+      showToast(
+        isPaidBulk
+          ? 'Only owners can edit paid bulk transports.'
+          : 'Unable to verify this bulk transport status. Reload before editing.',
+        'error'
+      );
+      return;
+    }
     if (!selectedOrder) return showToast('Please select an order', 'error');
     if (!billingFirmId || !destinationId) return showToast('Select a billing firm and destination location', 'error');
     if (!title.trim()) return showToast('Please enter a bulk transport title', 'error');
@@ -471,11 +486,12 @@ export const BulkTransportWorkflow: React.FC = () => {
     </header>
 
     {loadingBulk && <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-800">Loading bulk transport details...</div>}
+    {editingBulkId && isPaidBulk && !isOwner && <div role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">Only owners can edit paid bulk transports.</div>}
 
     <form className="space-y-4" onKeyDown={handleFormEnterKeyDown} onSubmit={event => { event.preventDefault(); void handleSave(); }}>
-    <fieldset disabled={isSaving} className="min-w-0 space-y-4 border-0 p-0">
+    <fieldset disabled={isSaving || readOnlyBulk} className="min-w-0 space-y-4 border-0 p-0">
     <div className="flex justify-end">
-      <button type="submit" disabled={!allTrucks.length || isSaving} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
+      <button type="submit" disabled={!allTrucks.length || isSaving || readOnlyBulk} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
         <CheckCircle className="w-4 h-4" />{saveLabel}
       </button>
     </div>
@@ -628,6 +644,7 @@ export const BulkTransportWorkflow: React.FC = () => {
       )}
     </section>
 
+    </fieldset>
     <section className="bg-slate-900 text-white p-5 rounded-lg space-y-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-xs font-bold uppercase text-slate-200"><Truck className="w-4 h-4 text-blue-300" />Dispatch summary</h2>
@@ -644,11 +661,10 @@ export const BulkTransportWorkflow: React.FC = () => {
     </section>
     <div className="flex items-center justify-end gap-3 border-t border-slate-200 pt-3">
       <button type="button" onClick={() => goBack(returnPage)} className="rounded-lg px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-200/50 hover:text-slate-800 cursor-pointer">Cancel</button>
-      <button type="submit" disabled={!allTrucks.length || isSaving} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
+      <button type="submit" disabled={!allTrucks.length || isSaving || readOnlyBulk} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50 cursor-pointer">
         <CheckCircle className="w-4 h-4" />{saveLabel}
       </button>
     </div>
-    </fieldset>
     </form>
     {discardModal}
   </div>;

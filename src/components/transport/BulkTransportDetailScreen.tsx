@@ -13,7 +13,8 @@ const getRateUnitLabel = (unit?: string): string => {
 };
 
 export const BulkTransportDetailScreen: React.FC = () => {
-  const { pageParams, navigate, goBack, clients, commodities, orders, transporters, refreshData, showToast } = useApp();
+  const { currentUser, pageParams, navigate, goBack, clients, commodities, orders, transporters, refreshData, showToast } = useApp();
+  const isOwner = currentUser?.role === 'OWNER';
   const lookupsRef = useRef({ clients, commodities, orders, transporters });
   lookupsRef.current = { clients, commodities, orders, transporters };
   const bulkTransportId = pageParams.bulkTransportId ? String(pageParams.bulkTransportId) : '';
@@ -25,6 +26,7 @@ export const BulkTransportDetailScreen: React.FC = () => {
   const [pendingStatusTarget, setPendingStatusTarget] = useState<TransportStatus | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [activeSourceId, setActiveSourceId] = useState('');
+  const isPaidBulk = (bulk?.status || bulk?.transports[0]?.status)?.toUpperCase() === 'PAID';
 
   useEffect(() => {
     if (!bulkTransportId) {
@@ -61,6 +63,11 @@ export const BulkTransportDetailScreen: React.FC = () => {
 
   const confirmDelete = async () => {
     if (!bulk || deleting) return;
+    if (isPaidBulk && !isOwner) {
+      showToast('Only owners can delete paid bulk transports.', 'error');
+      setDeleteOpen(false);
+      return;
+    }
     setDeleting(true);
     try {
       await transportsApi.deleteBulk(bulk.id);
@@ -77,6 +84,11 @@ export const BulkTransportDetailScreen: React.FC = () => {
 
   const confirmStatusChange = async () => {
     if (!bulk || !pendingStatusTarget || updatingStatus) return;
+    if (isPaidBulk && !isOwner) {
+      showToast('Only owners can change the status of paid bulk transports.', 'error');
+      setPendingStatusTarget(null);
+      return;
+    }
     setUpdatingStatus(true);
     try {
       await transportsApi.updateBulk({ id: bulk.id, status: pendingStatusTarget }, lookupsRef.current);
@@ -202,10 +214,10 @@ export const BulkTransportDetailScreen: React.FC = () => {
           </div>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button type="button" onClick={() => navigate('bulk-transport', { bulkTransportId: bulk.id, returnTo: 'bulk-transport-list' })} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          <button type="button" disabled={bulk.status?.toUpperCase() === 'PAID' && !isOwner} title={bulk.status?.toUpperCase() === 'PAID' && !isOwner ? 'Only owners can edit paid bulk transports' : undefined} onClick={() => navigate('bulk-transport', { bulkTransportId: bulk.id, returnTo: 'bulk-transport-list' })} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50">
             <Edit2 className="h-3.5 w-3.5" /> Edit
           </button>
-          <button type="button" onClick={() => setDeleteOpen(true)} className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-500 hover:bg-red-50 hover:text-red-700" title="Delete bulk transport">
+          <button type="button" disabled={isPaidBulk && !isOwner} onClick={() => setDeleteOpen(true)} className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-500 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-50" title={isPaidBulk && !isOwner ? 'Only owners can delete paid bulk transports' : 'Delete bulk transport'}>
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>
@@ -224,8 +236,10 @@ export const BulkTransportDetailScreen: React.FC = () => {
             <select
               aria-label="Bulk transport status"
               value={currentStatus}
-              disabled={updatingStatus}
+              disabled={updatingStatus || (isPaidBulk && !isOwner)}
+              title={isPaidBulk && !isOwner ? 'Only owners can change the status of paid bulk transports' : undefined}
               onChange={event => {
+                if (isPaidBulk && !isOwner) return;
                 const nextStatus = event.target.value as TransportStatus;
                 if (nextStatus !== currentStatus) setPendingStatusTarget(nextStatus);
               }}
@@ -233,8 +247,6 @@ export const BulkTransportDetailScreen: React.FC = () => {
             >
               <option value="DRAFT">Draft</option>
               <option value="PENDING">Pending / Loading</option>
-              <option value="DELIVERY">Delivery</option>
-              <option value="FINANCE">Finance</option>
               <option value="PAID">Settled &amp; Paid</option>
             </select>
           </div>

@@ -46,6 +46,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     || currentPage === 'transport'
     || currentPage === 'transport-payments'
     || currentPage === 'bulk-transport-list'
+    || currentPage === 'wagon-assignment'
     || currentPage === 'master-data';
 
   const getPageTitle = () => {
@@ -330,7 +331,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
 
         {/* Content Viewport */}
         <main className={`flex-1 w-full ${
-          currentPage === 'transport-payments' || currentPage === 'orders' || currentPage === 'transport' || currentPage === 'bulk-transport-list'
+          currentPage === 'transport-payments' || currentPage === 'orders' || currentPage === 'transport' || currentPage === 'bulk-transport-list' || currentPage === 'wagon-assignment'
             ? 'max-w-none px-3 py-4 sm:px-4 sm:py-6 lg:px-4 lg:py-8'
             : 'p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto'
         } ${

@@ -6,6 +6,7 @@ import { formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../
 import { sortOptionalStrings } from '../../utils/sortOptionalStrings';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
+import { RouteClientButton, RouteClientDetails } from './RouteClientDetails';
 
 const PAGE_SIZE = 10;
 type SortField = 'loadingDate' | 'billNumber' | 'unloadingDate';
@@ -14,7 +15,7 @@ const formatTransportListDate = (date: string | null | undefined): string =>
   formatDate(date).replace(/ (\d{4})$/, (_, year: string) => `'${year.slice(-2)}`);
 
 export const BulkTransportListScreen: React.FC = () => {
-  const { currentUser, navigate, showToast, mobileMenuOpen } = useApp();
+  const { currentUser, navigate, showToast, mobileMenuOpen, clients } = useApp();
   const isOwner = currentUser?.role === 'OWNER';
   const [pageNumber, setPageNumber] = useState(1);
   const [pageData, setPageData] = useState<BulkTransportListPage | null>(null);
@@ -22,6 +23,7 @@ export const BulkTransportListScreen: React.FC = () => {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<BulkTransportListItem | null>(null);
+  const [routeClient, setRouteClient] = useState<{ id: string; name: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
@@ -91,6 +93,11 @@ export const BulkTransportListScreen: React.FC = () => {
 
   const confirmDelete = async () => {
     if (!deleteTarget || deleting) return;
+    if (deleteTarget.status.toLowerCase() === 'paid' && !isOwner) {
+      showToast('Only owners can delete paid bulk transports.', 'error');
+      setDeleteTarget(null);
+      return;
+    }
     setDeleting(true);
     try {
       await transportsApi.deleteBulk(deleteTarget.id);
@@ -191,6 +198,12 @@ export const BulkTransportListScreen: React.FC = () => {
                   const status = item.status.toUpperCase();
                   const statusBadge = getTransportStatusBadge(status);
                   const normalizedStatus = item.status.toLowerCase();
+                  const destinationClient = clients.find(client =>
+                    client.id === item.destinationId
+                    || client.name.trim().toLowerCase() === item.destination?.trim().toLowerCase()
+                  );
+                  const destinationName = destinationClient?.name || item.destination || '-';
+                  const destinationClientId = item.destinationId || destinationClient?.id || '';
                   const statusActions: { label: string; status: BulkTransportStatusUpdate }[] =
                     normalizedStatus === 'pending'
                       ? [{ label: 'Mark as Paid', status: 'paid' }, { label: 'Move to Draft', status: 'draft' }]
@@ -240,19 +253,24 @@ export const BulkTransportListScreen: React.FC = () => {
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">
                         {formatTransportListDate(item.loadingDate)}
                       </td>
-                      <td className="w-[140px] max-w-[140px] px-2 py-3 font-mono font-medium text-slate-900">
-                        <button
-                          type="button"
-                          onClick={() => navigate('bulk-transport-detail', { bulkTransportId: item.id })}
-                          className="block max-w-full whitespace-normal break-words text-left font-bold hover:text-blue-600"
-                          title={item.billNumber || ''}
-                        >
-                          {item.billNumber || '-'}
-                        </button>
+                      <td className="w-[140px] max-w-[140px] px-4 py-3 font-mono font-medium text-slate-900">
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => navigate('bulk-transport-detail', { bulkTransportId: item.id })}
+                            className="text-left font-bold text-slate-900 cursor-pointer hover:text-blue-600 focus-visible:text-blue-600 focus-visible:outline-none"
+                          >
+                            <span title="Bulk transport bill" className="text-xs font-bold">{item.billNumber || '-'}</span>
+                          </button>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-teal-800">
+                            <Layers className="h-2.5 w-2.5" aria-hidden="true" />
+                            Bulk
+                          </span>
+                        </div>
                         {item.billingFirm && (
-                          <div className="mt-1 flex items-start gap-1 font-sans text-[10px] font-semibold text-violet-700" title={`Billing firm: ${item.billingFirm}`}>
+                          <div className="mt-1 flex items-center gap-1 truncate font-sans text-[10px] font-semibold text-violet-700" title={`Billing firm: ${item.billingFirm}`}>
                             <Building2 className="h-3 w-3 shrink-0" />
-                            <span className="min-w-0 break-words">{item.billingFirm}</span>
+                            <span className="truncate">{item.billingFirm}</span>
                           </div>
                         )}
                       </td>
@@ -266,14 +284,18 @@ export const BulkTransportListScreen: React.FC = () => {
                         {item.commodity || '-'}
                         {item.commodityType && <span className="font-normal text-slate-500"> ({item.commodityType})</span>}
                       </td>
-                      <td className="max-w-[180px] px-4 py-3">
-                        <div className="flex min-w-0 items-center gap-1.5" title={item.destination || ''}>
-                          <ArrowRight className="h-3 w-3 shrink-0 text-emerald-700" aria-hidden="true" />
-                          <span className="truncate font-semibold text-slate-900">{item.destination || '-'}</span>
+                      <td className="px-4 py-3 max-w-[180px]">
+                        <div className="flex min-w-0 items-center gap-1.5" title={destinationName}>
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                          <RouteClientButton
+                            clientId={destinationClientId}
+                            name={destinationName}
+                            onSelect={(id, name) => setRouteClient({ id, name })}
+                          />
                         </div>
                         <div className="mt-0.5 flex min-w-0 items-center gap-1.5" title={`${item.fromClientCount} Locations`}>
-                          <span className="shrink-0 text-[9px] font-semibold uppercase tracking-wide text-slate-400">From</span>
-                          <span className="truncate text-[10px] font-semibold text-slate-400">{item.fromClientCount} Locations</span>
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-600">From</span>
+                          <span className="truncate text-[11px] font-semibold text-slate-600">{item.fromClientCount} Locations</span>
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right font-semibold tabular-nums text-slate-900">
@@ -341,17 +363,19 @@ export const BulkTransportListScreen: React.FC = () => {
                                   <Eye className="h-3.5 w-3.5 text-slate-400" />
                                   <span>View Bulk Transport</span>
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenActionMenuId(null);
-                                    navigate('bulk-transport', { bulkTransportId: item.id, returnTo: 'bulk-transport-list' });
-                                  }}
-                                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
-                                >
-                                  <Edit2 className="h-3.5 w-3.5 text-slate-400" />
-                                  <span>Edit Bulk Transport</span>
-                                </button>
+                                {(normalizedStatus !== 'paid' || isOwner) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenActionMenuId(null);
+                                      navigate('bulk-transport', { bulkTransportId: item.id, returnTo: 'bulk-transport-list' });
+                                    }}
+                                    className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                                  >
+                                    <Edit2 className="h-3.5 w-3.5 text-slate-400" />
+                                    <span>Edit Bulk Transport</span>
+                                  </button>
+                                )}
                                 {statusActions.length > 0 && (
                                   <>
                                     <div className="my-1 border-t border-slate-100" />
@@ -381,18 +405,22 @@ export const BulkTransportListScreen: React.FC = () => {
                                     ))}
                                   </>
                                 )}
-                                <div className="my-1 border-t border-slate-100" />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setOpenActionMenuId(null);
-                                    setDeleteTarget(item);
-                                  }}
-                                  className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                                  <span>Delete Bulk Transport</span>
-                                </button>
+                                {(normalizedStatus !== 'paid' || isOwner) && (
+                                  <>
+                                    <div className="my-1 border-t border-slate-100" />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setOpenActionMenuId(null);
+                                        setDeleteTarget(item);
+                                      }}
+                                      className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                                      <span>Delete Bulk Transport</span>
+                                    </button>
+                                  </>
+                                )}
                               </div>
                             </>
                           )}
@@ -416,6 +444,14 @@ export const BulkTransportListScreen: React.FC = () => {
           </div>
         </footer>
       </section>
+      {routeClient && (
+        <RouteClientDetails
+          id={routeClient.id}
+          name={routeClient.name}
+          onClose={() => setRouteClient(null)}
+          showToast={showToast}
+        />
+      )}
       <ConfirmationModal
         isOpen={Boolean(deleteTarget)}
         title="Delete bulk transport batch?"

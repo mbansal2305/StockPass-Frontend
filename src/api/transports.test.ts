@@ -59,6 +59,19 @@ test('bulk transport status update sends its id and lowercase status as form dat
   assert.equal(form.get('status'), 'paid');
 });
 
+test('bulk transport list keeps its destination client id and name', async t => {
+  t.mock.method(apiClient, 'postForm', async () => ({
+    data: {
+      results: [{ id: 1, to_client: { id: 42, name: 'Destination' } }]
+    }
+  }));
+
+  const result = await transportsApi.listBulk();
+
+  assert.equal(result.results[0].destinationId, '42');
+  assert.equal(result.results[0].destination, 'Destination');
+});
+
 test('inward bill number is fetched and validated', async t => {
   const get = t.mock.method(apiClient, 'get', async () => ({
     success: true, data: { bill_no: ' IN-2026-0001 ' }
