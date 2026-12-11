@@ -1,8 +1,8 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpDown, Building2, ChevronLeft, ChevronRight, Edit2, Eye, Layers, MoreVertical, Plus, RefreshCw, Trash2 } from 'lucide-react';
-import { transportsApi, BulkTransportListItem, BulkTransportListPage } from '../../api';
+import { ArrowRight, ArrowUpDown, Building2, CheckCircle, ChevronLeft, ChevronRight, Edit2, Eye, Layers, MoreVertical, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { transportsApi, BulkTransportListItem, BulkTransportListPage, BulkTransportStatusUpdate } from '../../api';
 import { useApp } from '../../context/AppContext';
-import { formatDate, formatQuantityWithUnit } from '../../utils/formatters';
+import { formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
 import { sortOptionalStrings } from '../../utils/sortOptionalStrings';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
@@ -14,7 +14,8 @@ const formatTransportListDate = (date: string | null | undefined): string =>
   formatDate(date).replace(/ (\d{4})$/, (_, year: string) => `'${year.slice(-2)}`);
 
 export const BulkTransportListScreen: React.FC = () => {
-  const { navigate, showToast, mobileMenuOpen } = useApp();
+  const { currentUser, navigate, showToast, mobileMenuOpen } = useApp();
+  const isOwner = currentUser?.role === 'OWNER';
   const [pageNumber, setPageNumber] = useState(1);
   const [pageData, setPageData] = useState<BulkTransportListPage | null>(null);
   const [loading, setLoading] = useState(true);
@@ -22,6 +23,7 @@ export const BulkTransportListScreen: React.FC = () => {
   const [reloadKey, setReloadKey] = useState(0);
   const [deleteTarget, setDeleteTarget] = useState<BulkTransportListItem | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [updatingStatusId, setUpdatingStatusId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [actionMenuOpensUp, setActionMenuOpensUp] = useState(false);
   const [actionMenuMaxHeight, setActionMenuMaxHeight] = useState<number>();
@@ -103,8 +105,23 @@ export const BulkTransportListScreen: React.FC = () => {
     }
   };
 
+  const changeBulkStatus = async (item: BulkTransportListItem, status: BulkTransportStatusUpdate) => {
+    if (updatingStatusId) return;
+    setUpdatingStatusId(item.id);
+    setOpenActionMenuId(null);
+    try {
+      await transportsApi.updateBulkStatus(item.id, status);
+      showToast(`Bulk transport status changed to ${status}.`, 'success');
+      setReloadKey(key => key + 1);
+    } catch (statusError: unknown) {
+      showToast(statusError instanceof Error ? statusError.message : 'Failed to update bulk transport status', 'error');
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
   return (
-    <div className="flex h-full min-h-0 flex-col gap-4">
+    <div className="flex h-full min-h-0 min-w-0 flex-col gap-4">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900"><Layers className="h-5 w-5 text-blue-600" />Bulk Transports</h1>
@@ -161,16 +178,25 @@ export const BulkTransportListScreen: React.FC = () => {
                       UNLOAD DATE <ArrowUpDown className="w-3 h-3" />
                     </button>
                   </th>
+                  <th scope="col" className="sticky top-0 z-10 bg-slate-50 px-4 py-3">Status</th>
                   <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <tr><td colSpan={10} className="py-12 text-center text-slate-500">Loading bulk transports...</td></tr>
+                  <tr><td colSpan={11} className="py-12 text-center text-slate-500">Loading bulk transports...</td></tr>
                 ) : results.length === 0 ? (
-                  <tr><td colSpan={10} className="py-12 text-center text-slate-500">No bulk transport batches found.</td></tr>
+                  <tr><td colSpan={11} className="py-12 text-center text-slate-500">No bulk transport batches found.</td></tr>
                 ) : results.map(item => {
                   const status = item.status.toUpperCase();
+                  const statusBadge = getTransportStatusBadge(status);
+                  const normalizedStatus = item.status.toLowerCase();
+                  const statusActions: { label: string; status: BulkTransportStatusUpdate }[] =
+                    normalizedStatus === 'pending'
+                      ? [{ label: 'Mark as Paid', status: 'paid' }, { label: 'Move to Draft', status: 'draft' }]
+                      : normalizedStatus === 'draft' || (normalizedStatus === 'paid' && isOwner)
+                      ? [{ label: 'Mark as Pending', status: 'pending' }]
+                      : [];
                   const wagonStatus = item.wagonAssignmentStatus?.toLowerCase();
                   const wagonButtonClass = wagonStatus === 'draft'
                     ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -264,6 +290,11 @@ export const BulkTransportListScreen: React.FC = () => {
                           : formatQuantityWithUnit(item.receivedWeight, item.grossWeightUnit)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600">{formatTransportListDate(item.unloadingDate)}</td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${statusBadge.bg} ${statusBadge.text} ${statusBadge.border}`}>
+                          {status === 'DRAFT' ? 'Draft' : statusBadge.label}
+                        </span>
+                      </td>
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="relative inline-block text-left">
                           <button
@@ -321,6 +352,35 @@ export const BulkTransportListScreen: React.FC = () => {
                                   <Edit2 className="h-3.5 w-3.5 text-slate-400" />
                                   <span>Edit Bulk Transport</span>
                                 </button>
+                                {statusActions.length > 0 && (
+                                  <>
+                                    <div className="my-1 border-t border-slate-100" />
+                                    {statusActions.map(action => (
+                                      <button
+                                        key={action.status}
+                                        type="button"
+                                        disabled={updatingStatusId !== null}
+                                        onClick={() => void changeBulkStatus(item, action.status)}
+                                        className={`flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
+                                          action.status === 'pending'
+                                            ? 'text-amber-700 hover:bg-amber-50'
+                                            : action.status === 'paid'
+                                            ? 'text-emerald-700 hover:bg-emerald-50'
+                                            : 'text-slate-700 hover:bg-slate-50'
+                                        }`}
+                                      >
+                                        <CheckCircle className={`h-3.5 w-3.5 ${
+                                          action.status === 'pending'
+                                            ? 'text-amber-600'
+                                            : action.status === 'paid'
+                                            ? 'text-emerald-600'
+                                            : 'text-slate-500'
+                                        }`} />
+                                        <span>{action.label}</span>
+                                      </button>
+                                    ))}
+                                  </>
+                                )}
                                 <div className="my-1 border-t border-slate-100" />
                                 <button
                                   type="button"

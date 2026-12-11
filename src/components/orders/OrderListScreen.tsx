@@ -913,9 +913,9 @@ export const OrderListScreen: React.FC = () => {
                       </td>
 
                       {/* Rate */}
-                      <td className="px-3 py-3 text-right tabular-nums font-mono text-slate-700">
+                      <td className="px-3 py-3 font-semibold text-right tabular-nums font-mono text-slate-700">
                         {formatCurrency(order.rate)}
-                        <span className="text-[10px] text-slate-400 block">/{getRateUnitLabel(order.unit)}</span>
+                        <span className="text-[10px] font-semibold text-slate-400 block">/{getRateUnitLabel(order.unit)}</span>
                       </td>
 
                       {/* Quantity */}

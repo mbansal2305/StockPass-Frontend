@@ -173,6 +173,8 @@ export interface BulkTransportListPage {
   results: BulkTransportListItem[];
 }
 
+export type BulkTransportStatusUpdate = 'pending' | 'paid' | 'draft';
+
 const inFlightBulkRequests = new Map<string, Promise<BulkTransportDetail>>();
 
 const numericId = (value: string | number | undefined): string => {
@@ -780,6 +782,17 @@ export const transportsApi = {
       toBulkTransportFormData(payload, lookups, payload.id)
     );
     return unwrapBulkTransport(response, lookups);
+  },
+
+  async updateBulkStatus(id: string, status: BulkTransportStatusUpdate): Promise<void> {
+    const form = new FormData();
+    appendValue(form, 'id', numericId(id));
+    appendValue(form, 'status', status);
+    const response = await apiClient.patchForm<any>('/bulk-transports/status/upd', form);
+    const data = response?.data?.data ?? response?.data ?? response;
+    if (response?.success === false || data?.success === false) {
+      throw new Error(data?.message || response?.message || 'Failed to update bulk transport status');
+    }
   },
 
   getBulk(id: string, lookups: TransportLookups = {}): Promise<BulkTransportDetail> {

@@ -44,6 +44,21 @@ test('transport add, update and get preserve direction', async t => {
   assert.equal(loaded.direction, 'inward');
 });
 
+test('bulk transport status update sends its id and lowercase status as form data', async t => {
+  const patch = t.mock.method(apiClient, 'patchForm', async () => ({
+    success: true,
+    data: { id: 42, status: 'paid' }
+  }));
+
+  await transportsApi.updateBulkStatus('42', 'paid');
+
+  const form = patch.mock.calls[0].arguments[1];
+  assert.equal(patch.mock.calls[0].arguments[0], '/bulk-transports/status/upd');
+  assert.ok(form);
+  assert.equal(form.get('id'), '42');
+  assert.equal(form.get('status'), 'paid');
+});
+
 test('inward bill number is fetched and validated', async t => {
   const get = t.mock.method(apiClient, 'get', async () => ({
     success: true, data: { bill_no: ' IN-2026-0001 ' }
