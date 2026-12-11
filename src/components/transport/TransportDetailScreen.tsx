@@ -146,9 +146,9 @@ export const TransportDetailScreen: React.FC = () => {
     ) / transport.bagNumbers
     : null;
   const rentableWeight = receivedWeight > 0 ? Math.min(grossWeight, receivedWeight) : grossWeight;
-  const calculatedRent = transport.rentType === 'fix'
+  const calculatedRent = Math.trunc(transport.rentType === 'fix'
     ? transport.rent
-    : rentableWeight * transport.rent;
+    : Math.floor(rentableWeight) * transport.rent);
   const dues = calculatedRent
     - (transport.advanceByFirm || 0)
     - (transport.advanceByClient || 0)
