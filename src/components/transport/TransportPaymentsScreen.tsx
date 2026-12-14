@@ -1005,15 +1005,16 @@ export const TransportPaymentsScreen: React.FC = () => {
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[2244px] table-fixed text-left text-[11px]">
+        <table className="w-full min-w-[2247px] table-fixed text-left text-[11px]">
           <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase text-slate-500">
             <tr>
-              <th className="sticky left-0 top-0 z-40 w-[62px] bg-slate-50 px-1 py-2"></th>
-              <th className="sticky left-[62px] top-0 z-40 w-[45px] bg-slate-50 px-2 py-2">Load Date</th>
-              <th className="sticky left-[107px] top-0 z-40 w-[95px] bg-slate-50 px-1 py-2">Bill</th>
-              <th className="sticky left-[202px] top-0 z-40 w-[80px] bg-slate-50 px-1 py-2">Vehicle</th>
-              <th className="sticky left-[282px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route (To / From)</th>
-              <th className="sticky left-[392px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
+              <th aria-hidden="true" className="sticky left-0 top-0 z-50 w-[3px] min-w-[3px] max-w-[3px] bg-slate-50 p-0"></th>
+              <th className="sticky left-[3px] top-0 z-40 w-[62px] bg-slate-50 px-1 py-2"></th>
+              <th className="sticky left-[65px] top-0 z-40 w-[45px] bg-slate-50 px-2 py-2">Load Date</th>
+              <th className="sticky left-[110px] top-0 z-40 w-[95px] bg-slate-50 px-1 py-2">Bill</th>
+              <th className="sticky left-[205px] top-0 z-40 w-[80px] bg-slate-50 px-1 py-2">Vehicle</th>
+              <th className="sticky left-[285px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route (To / From)</th>
+              <th className="sticky left-[395px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
               <th className="sticky top-0 z-30 w-[90px] bg-slate-50 px-2 py-2 text-right">Rcvd Wt</th>
               <th className="sticky top-0 z-30 w-[160px] bg-slate-50 px-2 py-2">Unload Date</th>
               <th className="sticky top-0 z-30 w-[48px] bg-slate-50 px-1 py-2 leading-tight">Gate<br />Pass</th>
@@ -1033,11 +1034,11 @@ export const TransportPaymentsScreen: React.FC = () => {
           </thead>
           <tbody className="divide-y divide-slate-100">
             {isLoading ? (
-              <tr><td colSpan={isPendingTab ? 21 : 20} className="py-10 text-center text-xs text-slate-500">Loading transports...</td></tr>
+              <tr><td colSpan={isPendingTab ? 22 : 21} className="py-10 text-center text-xs text-slate-500">Loading transports...</td></tr>
             ) : loadError ? (
-              <tr><td colSpan={isPendingTab ? 21 : 20} className="py-10 text-center text-xs text-red-600">{loadError}</td></tr>
+              <tr><td colSpan={isPendingTab ? 22 : 21} className="py-10 text-center text-xs text-red-600">{loadError}</td></tr>
             ) : filteredTransports.length === 0 ? (
-              <tr><td colSpan={isPendingTab ? 21 : 20} className="py-10 text-center text-xs text-slate-500">No transport payments match these filters.</td></tr>
+              <tr><td colSpan={isPendingTab ? 22 : 21} className="py-10 text-center text-xs text-slate-500">No transport payments match these filters.</td></tr>
             ) : filteredTransports.map(transport => {
               const draft = getDraft(transport);
               const submittedRow = submittedRows[transport.id];
@@ -1161,6 +1162,17 @@ export const TransportPaymentsScreen: React.FC = () => {
                 : draft.status === 'REJECTED'
                 ? '#fef2f2'
                 : '#ecfdf5';
+              const statusStripeColor = draft.status === 'DRAFT'
+                ? '#94a3b8'
+                : draft.status === 'PENDING'
+                ? '#f59e0b'
+                : draft.status === 'DELIVERY'
+                ? '#3b82f6'
+                : draft.status === 'FINANCE'
+                ? '#a855f7'
+                : draft.status === 'REJECTED'
+                ? '#ef4444'
+                : '#10b981';
               const statusSelectColor = draft.status === 'PENDING'
                 ? 'border-amber-300 bg-amber-50 text-amber-900'
                 : draft.status === 'DRAFT'
@@ -1185,7 +1197,12 @@ export const TransportPaymentsScreen: React.FC = () => {
                     }
                   }}
                 >
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-0 z-20 px-1 py-2 text-center ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td
+                    aria-hidden="true"
+                    style={{ backgroundColor: statusStripeColor }}
+                    className="sticky left-0 z-30 w-[3px] min-w-[3px] max-w-[3px] p-0"
+                  />
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[3px] z-20 px-1 py-2 text-center ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex items-center justify-center gap-0.5">
                     {(!isOwnerOnlyStatusTab || canManageOwnerOnlyStatusTransports) && (
                       <button type="button" title="Edit transport" aria-label={`Edit transport ${transport.billNumber}`} onClick={() => setPendingEdit(transport)} className="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-900">
@@ -1197,11 +1214,11 @@ export const TransportPaymentsScreen: React.FC = () => {
                     </button>
                     </div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[62px] z-20 whitespace-nowrap px-2 py-2 text-slate-600 ${stickyRowColor} ${stickyRowHoverColor}`} title={formattedLoadingDate}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[65px] z-20 whitespace-nowrap px-2 py-2 text-slate-600 ${stickyRowColor} ${stickyRowHoverColor}`} title={formattedLoadingDate}>
                     <div className="w-full">{loadingDateLabel}</div>
                     {loadingYear && <div className="w-full">{loadingYear}</div>}
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[107px] z-20 w-[95px] max-w-[95px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[110px] z-20 w-[95px] max-w-[95px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex min-w-0 items-center gap-1">
                       {transport.transportType && transport.transportType !== 'Normal' && (
                         <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
@@ -1221,18 +1238,18 @@ export const TransportPaymentsScreen: React.FC = () => {
                       <span className="min-w-0 max-w-[13ch] whitespace-normal break-words">{party}</span>
                     </div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[202px] z-20 w-[80px] max-w-[80px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[205px] z-20 w-[80px] max-w-[80px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="truncate font-mono font-bold text-slate-800" title={transport.vehicleNumber}>{transport.vehicleNumber}</div>
                     <div className="min-w-0 max-w-[14ch] whitespace-normal break-words text-[10px] text-slate-500" title={carrier}>{carrier}</div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[282px] z-20 w-[110px] px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[285px] z-20 w-[110px] px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex min-w-0 items-center gap-1 text-slate-700">
                       <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 truncate" title={to}>{to}</span>
                     </div>
                     <div className="truncate text-[10px] text-slate-500" title={from}>{from}</div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[392px] z-20 w-[50px] pl-1 pr-2 py-2 text-right ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[395px] z-20 w-[50px] pl-1 pr-2 py-2 text-right ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="whitespace-nowrap font-semibold tabular-nums text-slate-800">{grossValue}</div>
                     <div className="text-[9px] font-medium leading-3 text-slate-500">{grossUnit}</div>
                     <div className="break-words text-[9px] font-medium leading-3 text-slate-500" title={commodityName}>

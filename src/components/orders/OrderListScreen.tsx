@@ -728,6 +728,7 @@ export const OrderListScreen: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
+                <th aria-hidden="true" className="sticky left-0 top-0 z-30 w-[4px] min-w-[4px] max-w-[4px] bg-slate-50 p-0" />
                 <th
                   aria-sort={sortField === 'contractDate' ? (sortAsc ? 'ascending' : 'descending') : undefined}
                   className="sticky top-0 z-10 bg-slate-50 px-2 py-3"
@@ -769,13 +770,13 @@ export const OrderListScreen: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-slate-500">
+                  <td colSpan={12} className="py-12 text-center text-slate-500">
                     <span className="inline-flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Loading orders...</span>
                   </td>
                 </tr>
               ) : loadError ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center">
+                  <td colSpan={12} className="py-12 text-center">
                     <p className="text-red-600 font-medium">{loadError}</p>
                     <button type="button" onClick={() => setReloadSequence(sequence => sequence + 1)} className="mt-2 text-xs font-semibold text-blue-700 hover:underline">
                       Retry
@@ -784,7 +785,7 @@ export const OrderListScreen: React.FC = () => {
                 </tr>
               ) : paginatedOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center">
+                  <td colSpan={12} className="py-12 text-center">
                     <p className="text-slate-500 font-medium">No orders found matching criteria</p>
                     <p className="text-slate-400 text-[11px] mt-1">Adjust filters or create a new order</p>
                     <button
@@ -810,12 +811,17 @@ export const OrderListScreen: React.FC = () => {
                   const hasStarted = getDaysRemaining(order.startDate).days <= 0;
                   const isCompleted = order.status === 'COMPLETED';
 
-                  // Row background & left border color by status
+                  // Color row background and pinned status stripe.
                   const rowBgClass = order.status === 'COMPLETED'
-                    ? 'bg-emerald-50/40 hover:bg-emerald-100/60 border-l-4 border-l-emerald-500'
+                    ? 'bg-emerald-50/40 hover:bg-emerald-100/60'
                     : order.status === 'DRAFT'
-                    ? 'bg-slate-100/60 hover:bg-slate-200/60 border-l-4 border-l-slate-400 text-slate-700'
-                    : 'bg-amber-50/40 hover:bg-amber-100/60 border-l-4 border-l-amber-500';
+                    ? 'bg-slate-100/60 hover:bg-slate-200/60 text-slate-700'
+                    : 'bg-amber-50/40 hover:bg-amber-100/60';
+                  const rowStatusStripeClass = order.status === 'COMPLETED'
+                    ? 'bg-emerald-500'
+                    : order.status === 'DRAFT'
+                    ? 'bg-slate-400'
+                    : 'bg-amber-500';
 
                   return (
                     <tr
@@ -835,6 +841,10 @@ export const OrderListScreen: React.FC = () => {
                       aria-label={`View order ${order.orderNumber}`}
                       className={`${rowBgClass} cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600`}
                     >
+                      <td
+                        aria-hidden="true"
+                        className={`sticky left-0 z-20 w-[4px] min-w-[4px] max-w-[4px] p-0 ${rowStatusStripeClass}`}
+                      />
                       {/* Contract Date */}
                       <td className="px-3 py-3 whitespace-nowrap text-slate-600 tabular-nums">
                         {formatShortDate(order.contractDate)}

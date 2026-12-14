@@ -914,6 +914,7 @@ export const TransportListScreen: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
+                <th aria-hidden="true" className="sticky left-0 top-0 z-30 w-[4px] min-w-[4px] max-w-[4px] bg-slate-50 p-0" />
                 <th className="sticky top-0 z-10 bg-slate-50 px-3 py-3">
                   <input
                     ref={selectAllCheckboxRef}
@@ -966,11 +967,11 @@ export const TransportListScreen: React.FC = () => {
             <tbody className="divide-y divide-slate-100">
               {isLoading ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center text-slate-500">Loading transports...</td>
+                  <td colSpan={13} className="py-12 text-center text-slate-500">Loading transports...</td>
                 </tr>
               ) : loadError ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center">
+                  <td colSpan={13} className="py-12 text-center">
                     <p className="text-red-600 font-medium">{loadError}</p>
                     <button
                       type="button"
@@ -983,7 +984,7 @@ export const TransportListScreen: React.FC = () => {
                 </tr>
               ) : paginatedTransports.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="py-12 text-center">
+                  <td colSpan={13} className="py-12 text-center">
                     <p className="text-slate-500 font-medium">No transport entries found matching criteria</p>
                     <button
                       type="button"
@@ -1040,19 +1041,31 @@ export const TransportListScreen: React.FC = () => {
                   );
                   const roundedReceivedWeightDiffQtl = Number(receivedWeightDiffQtl.toFixed(2));
 
-                  // Color row background & left border by status
+                  // Color row background and pinned status stripe.
                   const rowBgClass =
                     t.status === 'DRAFT'
-                      ? 'bg-slate-50/70 hover:bg-slate-100/70 border-l-4 border-l-slate-400'
+                      ? 'bg-slate-50/70 hover:bg-slate-100/70'
                       : t.status === 'PENDING'
-                      ? 'bg-amber-50/50 hover:bg-amber-100/60 border-l-4 border-l-amber-500'
+                      ? 'bg-amber-50/50 hover:bg-amber-100/60'
                       : t.status === 'DELIVERY'
-                      ? 'bg-blue-50/50 hover:bg-blue-100/60 border-l-4 border-l-blue-500'
+                      ? 'bg-blue-50/50 hover:bg-blue-100/60'
                       : t.status === 'FINANCE'
-                      ? 'bg-purple-50/50 hover:bg-purple-100/60 border-l-4 border-l-purple-500'
+                      ? 'bg-purple-50/50 hover:bg-purple-100/60'
                       : t.status === 'REJECTED'
-                      ? 'bg-red-50/50 hover:bg-red-100/60 border-l-4 border-l-red-500'
-                      : 'bg-emerald-50/50 hover:bg-emerald-100/60 border-l-4 border-l-emerald-500';
+                      ? 'bg-red-50/50 hover:bg-red-100/60'
+                      : 'bg-emerald-50/50 hover:bg-emerald-100/60';
+                  const rowStatusStripeClass =
+                    t.status === 'DRAFT'
+                      ? 'bg-slate-400'
+                      : t.status === 'PENDING'
+                      ? 'bg-amber-500'
+                      : t.status === 'DELIVERY'
+                      ? 'bg-blue-500'
+                      : t.status === 'FINANCE'
+                      ? 'bg-purple-500'
+                      : t.status === 'REJECTED'
+                      ? 'bg-red-500'
+                      : 'bg-emerald-500';
 
                   return (
                     <tr
@@ -1065,6 +1078,10 @@ export const TransportListScreen: React.FC = () => {
                       }}
                       className={`${rowBgClass} transition-colors cursor-pointer`}
                     >
+                      <td
+                        aria-hidden="true"
+                        className={`sticky left-0 z-20 w-[4px] min-w-[4px] max-w-[4px] p-0 ${rowStatusStripeClass}`}
+                      />
                       <td className="px-3 py-3">
                         <input
                           type="checkbox"
@@ -1133,6 +1150,9 @@ export const TransportListScreen: React.FC = () => {
                         <div className="text-[10px] font-sans font-normal text-slate-500 whitespace-normal break-words" title={transp}>
                           {transp}
                         </div>
+                        {/* <div className={`text-[10px] font-sans font-semibold ${statusBadge.text}`}>
+                          {statusBadge.label}
+                        </div> */}
                       </td>
 
                       {/* Commodity */}

@@ -155,6 +155,7 @@ export const BulkTransportListScreen: React.FC = () => {
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50 font-semibold uppercase tracking-wider text-slate-500">
                 <tr>
+                  <th aria-hidden="true" className="sticky left-0 top-0 z-30 w-[4px] min-w-[4px] max-w-[4px] bg-slate-50 p-0" />
                   <th scope="col" className="sticky top-0 z-10 bg-slate-50 px-2 py-3">Wagons</th>
                   <th
                     aria-sort={sort?.field === 'loadingDate' ? (sort.ascending ? 'ascending' : 'descending') : undefined}
@@ -191,9 +192,9 @@ export const BulkTransportListScreen: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
-                  <tr><td colSpan={11} className="py-12 text-center text-slate-500">Loading bulk transports...</td></tr>
+                  <tr><td colSpan={12} className="py-12 text-center text-slate-500">Loading bulk transports...</td></tr>
                 ) : results.length === 0 ? (
-                  <tr><td colSpan={11} className="py-12 text-center text-slate-500">No bulk transport batches found.</td></tr>
+                  <tr><td colSpan={12} className="py-12 text-center text-slate-500">No bulk transport batches found.</td></tr>
                 ) : results.map(item => {
                   const status = item.status.toUpperCase();
                   const statusBadge = getTransportStatusBadge(status);
@@ -219,14 +220,23 @@ export const BulkTransportListScreen: React.FC = () => {
                     ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
                     : 'border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100';
                   const rowBgClass = status === 'DRAFT'
-                    ? 'bg-slate-50/70 hover:bg-slate-100/70 border-l-4 border-l-slate-400'
+                    ? 'bg-slate-50/70 hover:bg-slate-100/70'
                     : status === 'PENDING'
-                    ? 'bg-amber-50/50 hover:bg-amber-100/60 border-l-4 border-l-amber-500'
+                    ? 'bg-amber-50/50 hover:bg-amber-100/60'
                     : status === 'DELIVERY'
-                    ? 'bg-blue-50/50 hover:bg-blue-100/60 border-l-4 border-l-blue-500'
+                    ? 'bg-blue-50/50 hover:bg-blue-100/60'
                     : status === 'FINANCE'
-                    ? 'bg-purple-50/50 hover:bg-purple-100/60 border-l-4 border-l-purple-500'
-                    : 'bg-emerald-50/50 hover:bg-emerald-100/60 border-l-4 border-l-emerald-500';
+                    ? 'bg-purple-50/50 hover:bg-purple-100/60'
+                    : 'bg-emerald-50/50 hover:bg-emerald-100/60';
+                  const rowStatusStripeClass = status === 'DRAFT'
+                    ? 'bg-slate-400'
+                    : status === 'PENDING'
+                    ? 'bg-amber-500'
+                    : status === 'DELIVERY'
+                    ? 'bg-blue-500'
+                    : status === 'FINANCE'
+                    ? 'bg-purple-500'
+                    : 'bg-emerald-500';
                   return (
                     <tr
                       key={item.id}
@@ -236,6 +246,10 @@ export const BulkTransportListScreen: React.FC = () => {
                       }}
                       className={`${rowBgClass} cursor-pointer transition-colors`}
                     >
+                      <td
+                        aria-hidden="true"
+                        className={`sticky left-0 z-20 w-[4px] min-w-[4px] max-w-[4px] p-0 ${rowStatusStripeClass}`}
+                      />
                       <td className="whitespace-nowrap px-2 py-3">
                         <button
                           type="button"
