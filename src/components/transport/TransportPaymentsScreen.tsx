@@ -240,6 +240,9 @@ export const TransportPaymentsScreen: React.FC = () => {
   const [activeStatus, setActiveStatus] = useState<TransportStatus | 'ALL'>(
     () => transportPaymentsFilterState?.activeStatus ?? 'PENDING'
   );
+  const [isMobileView, setIsMobileView] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia('(max-width: 639px)').matches
+  );
   const canFilterTransportType = activeStatus === 'DRAFT' || activeStatus === 'PENDING' || activeStatus === 'ALL' || activeStatus === 'REJECTED';
   const [searchTerm, setSearchTerm] = useState(() => transportPaymentsFilterState?.searchTerm ?? '');
   const [filtersCollapsed, setFiltersCollapsed] = useState(true);
@@ -299,6 +302,20 @@ export const TransportPaymentsScreen: React.FC = () => {
     .map(client => ({ id: client.id, name: client.name, city: client.city })));
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savingGatepassId, setSavingGatepassId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia('(max-width: 639px)');
+    const handleViewportChange = (event: MediaQueryListEvent) => setIsMobileView(event.matches);
+    mobileQuery.addEventListener('change', handleViewportChange);
+    return () => mobileQuery.removeEventListener('change', handleViewportChange);
+  }, []);
+
+  useEffect(() => {
+    if (!isMobileView) return;
+    setPendingEdit(null);
+    setPendingUnloadCompletion(null);
+    setPendingGatepassToggle(null);
+  }, [isMobileView]);
 
   useEffect(() => {
     const filters: TransportPaymentsFilterState = {
@@ -537,12 +554,14 @@ export const TransportPaymentsScreen: React.FC = () => {
   const getExportPaymentDraft = (transport: Transport): ExportPaymentDraft =>
     exportPaymentDrafts[transport.id] || { amount: 0, mode: 'advance' };
   const updateDraft = (transport: Transport, patch: Partial<PaymentDraft>) => {
+    if (isMobileView) return;
     setDrafts(previous => ({
       ...previous,
       [transport.id]: { ...draftFromTransport(transport), ...previous[transport.id], ...patch }
     }));
   };
   const updateExportPaymentDraft = (transport: Transport, patch: Partial<ExportPaymentDraft>) => {
+    if (isMobileView) return;
     setExportPaymentDrafts(previous => {
       const current = previous[transport.id] || { amount: 0, mode: 'advance' };
       return {
@@ -593,6 +612,10 @@ export const TransportPaymentsScreen: React.FC = () => {
   };
 
   const savePayment = async (transport: Transport) => {
+    if (isMobileView) {
+      showToast('Transport payments are view-only on mobile.', 'error');
+      return;
+    }
     if (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports) {
       showToast('Only owners can update delivery, finance, or paid transports.', 'error');
       return;
@@ -640,6 +663,10 @@ export const TransportPaymentsScreen: React.FC = () => {
   };
 
   const saveUnloadDetails = async (transport: Transport, status?: TransportStatus) => {
+    if (isMobileView) {
+      showToast('Transport payments are view-only on mobile.', 'error');
+      return;
+    }
     if (!validateUnloadDate(transport)) return;
 
     const draft = getDraft(transport);
@@ -690,6 +717,11 @@ export const TransportPaymentsScreen: React.FC = () => {
   };
 
   const confirmGatepassToggle = async () => {
+    if (isMobileView) {
+      showToast('Transport payments are view-only on mobile.', 'error');
+      setPendingGatepassToggle(null);
+      return;
+    }
     if (!pendingGatepassToggle) return;
     const { transport } = pendingGatepassToggle;
     if ((isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)) {
@@ -727,6 +759,11 @@ export const TransportPaymentsScreen: React.FC = () => {
         : 'PAID';
 
   const editTransport = async () => {
+    if (isMobileView) {
+      showToast('Transport payments are view-only on mobile.', 'error');
+      setPendingEdit(null);
+      return;
+    }
     if (!pendingEdit) return;
     const transportId = pendingEdit.id;
     setPendingEdit(null);
@@ -1004,17 +1041,22 @@ export const TransportPaymentsScreen: React.FC = () => {
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white">
+      {isMobileView && (
+        <div className="shrink-0 border-b border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600 sm:hidden">
+          View-only. Use a tablet or larger screen to edit.
+        </div>
+      )}
       <div className="min-h-0 min-w-0 flex-1 overflow-auto">
         <table className="w-full min-w-[2247px] table-fixed text-left text-[11px]">
           <thead className="border-b border-slate-200 bg-slate-50 text-[10px] font-semibold uppercase text-slate-500">
             <tr>
               <th aria-hidden="true" className="sticky left-0 top-0 z-50 w-[3px] min-w-[3px] max-w-[3px] bg-slate-50 p-0"></th>
-              <th className="sticky left-[3px] top-0 z-40 w-[62px] bg-slate-50 px-1 py-2"></th>
-              <th className="sticky left-[65px] top-0 z-40 w-[45px] bg-slate-50 px-2 py-2">Load Date</th>
-              <th className="sticky left-[110px] top-0 z-40 w-[95px] bg-slate-50 px-1 py-2">Bill</th>
-              <th className="sticky left-[205px] top-0 z-40 w-[80px] bg-slate-50 px-1 py-2">Vehicle</th>
-              <th className="sticky left-[285px] top-0 z-40 w-[110px] bg-slate-50 px-1 py-2">Route (To / From)</th>
-              <th className="sticky left-[395px] top-0 z-40 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right">Gross Wt</th>
+              <th className="sticky top-0 z-30 w-[62px] bg-slate-50 px-1 py-2 sm:left-[3px] sm:z-40"></th>
+              <th className="sticky top-0 z-30 w-[45px] bg-slate-50 px-2 py-2 sm:left-[65px] sm:z-40">Load Date</th>
+              <th className="sticky top-0 z-30 w-[95px] bg-slate-50 px-1 py-2 sm:left-[110px] sm:z-40">Bill</th>
+              <th className="sticky top-0 z-30 w-[80px] bg-slate-50 px-1 py-2 sm:left-[205px] sm:z-40">Vehicle</th>
+              <th className="sticky top-0 z-30 w-[110px] bg-slate-50 px-1 py-2 sm:left-[285px] sm:z-40">Route (To / From)</th>
+              <th className="sticky top-0 z-30 w-[50px] bg-slate-50 pl-1 pr-2 py-2 text-right sm:left-[395px] sm:z-40">Gross Wt</th>
               <th className="sticky top-0 z-30 w-[90px] bg-slate-50 px-2 py-2 text-right">Rcvd Wt</th>
               <th className="sticky top-0 z-30 w-[160px] bg-slate-50 px-2 py-2">Unload Date</th>
               <th className="sticky top-0 z-30 w-[48px] bg-slate-50 px-1 py-2 leading-tight">Gate<br />Pass</th>
@@ -1053,7 +1095,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               const exportLocked = submittedRow?.exportLocked === true;
               const isRestrictedPendingTransport = isPendingTab
                 && (transport.transportType === 'Finance' || transport.transportType === 'Delivery');
-              const disablePendingPaymentFields = !isPendingTab || isRestrictedPendingTransport;
+              const disablePendingPaymentFields = isMobileView || !isPendingTab || isRestrictedPendingTransport;
               const gross = Number(transport.grossWeight) || 0;
               const [grossValue, grossUnit] = formatQuantityWithUnit(gross, transport.grossWeightUnit).split(' ');
               const commodityName = transport.commodityName || commodityMap.get(transport.commodityId)?.name || '-';
@@ -1202,9 +1244,9 @@ export const TransportPaymentsScreen: React.FC = () => {
                     style={{ backgroundColor: statusStripeColor }}
                     className="sticky left-0 z-30 w-[3px] min-w-[3px] max-w-[3px] p-0"
                   />
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[3px] z-20 px-1 py-2 text-center ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`px-1 py-2 text-center sm:sticky sm:left-[3px] sm:z-20 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex items-center justify-center gap-0.5">
-                    {(!isOwnerOnlyStatusTab || canManageOwnerOnlyStatusTransports) && (
+                    {!isMobileView && (!isOwnerOnlyStatusTab || canManageOwnerOnlyStatusTransports) && (
                       <button type="button" title="Edit transport" aria-label={`Edit transport ${transport.billNumber}`} onClick={() => setPendingEdit(transport)} className="rounded p-1 text-slate-500 hover:bg-white hover:text-slate-900">
                         <Edit2 className="h-3.5 w-3.5" />
                       </button>
@@ -1214,11 +1256,11 @@ export const TransportPaymentsScreen: React.FC = () => {
                     </button>
                     </div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[65px] z-20 whitespace-nowrap px-2 py-2 text-slate-600 ${stickyRowColor} ${stickyRowHoverColor}`} title={formattedLoadingDate}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`whitespace-nowrap px-2 py-2 text-slate-600 sm:sticky sm:left-[65px] sm:z-20 ${stickyRowColor} ${stickyRowHoverColor}`} title={formattedLoadingDate}>
                     <div className="w-full">{loadingDateLabel}</div>
                     {loadingYear && <div className="w-full">{loadingYear}</div>}
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[110px] z-20 w-[95px] max-w-[95px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`w-[95px] max-w-[95px] overflow-hidden px-1 py-2 sm:sticky sm:left-[110px] sm:z-20 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex min-w-0 items-center gap-1">
                       {transport.transportType && transport.transportType !== 'Normal' && (
                         <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
@@ -1238,18 +1280,18 @@ export const TransportPaymentsScreen: React.FC = () => {
                       <span className="min-w-0 max-w-[13ch] whitespace-normal break-words">{party}</span>
                     </div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[205px] z-20 w-[80px] max-w-[80px] overflow-hidden px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`w-[80px] max-w-[80px] overflow-hidden px-1 py-2 sm:sticky sm:left-[205px] sm:z-20 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="truncate font-mono font-bold text-slate-800" title={transport.vehicleNumber}>{transport.vehicleNumber}</div>
                     <div className="min-w-0 max-w-[14ch] whitespace-normal break-words text-[10px] text-slate-500" title={carrier}>{carrier}</div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[285px] z-20 w-[110px] px-1 py-2 ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`w-[110px] px-1 py-2 sm:sticky sm:left-[285px] sm:z-20 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="flex min-w-0 items-center gap-1 text-slate-700">
                       <ArrowUpRight className="h-3 w-3 shrink-0" aria-hidden="true" />
                       <span className="min-w-0 truncate" title={to}>{to}</span>
                     </div>
                     <div className="truncate text-[10px] text-slate-500" title={from}>{from}</div>
                   </td>
-                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`sticky left-[395px] z-20 w-[50px] pl-1 pr-2 py-2 text-right ${stickyRowColor} ${stickyRowHoverColor}`}>
+                  <td style={{ backgroundColor: stickyBackgroundColor }} className={`w-[50px] pl-1 pr-2 py-2 text-right sm:sticky sm:left-[395px] sm:z-20 ${stickyRowColor} ${stickyRowHoverColor}`}>
                     <div className="whitespace-nowrap font-semibold tabular-nums text-slate-800">{grossValue}</div>
                     <div className="text-[9px] font-medium leading-3 text-slate-500">{grossUnit}</div>
                     <div className="break-words text-[9px] font-medium leading-3 text-slate-500" title={commodityName}>
@@ -1261,7 +1303,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                       <DecimalInput
                         value={draft.receivedWeight}
                         onChange={receivedWeight => updateDraft(transport, { receivedWeight })}
-                        disabled={!isPendingTab}
+                        disabled={isMobileView || !isPendingTab}
                         className="w-[72px] rounded border border-slate-300 px-1 py-1 text-right text-[11px] tabular-nums text-slate-900 disabled:cursor-not-allowed disabled:opacity-70"
                       />
                       <span className="text-[9px] text-slate-500">{unitName(transport.grossWeightUnit)}</span>
@@ -1278,13 +1320,17 @@ export const TransportPaymentsScreen: React.FC = () => {
                         ariaLabel={`Unload date for bill ${transport.billNumber}`}
                         value={draft.unloadDate}
                         initialDraft={unloadDateDrafts[transport.id]}
-                        onDraftChange={value => setUnloadDateDrafts(previous => previous[transport.id] === value ? previous : { ...previous, [transport.id]: value })}
+                        onDraftChange={value => {
+                          if (!isMobileView) {
+                            setUnloadDateDrafts(previous => previous[transport.id] === value ? previous : { ...previous, [transport.id]: value });
+                          }
+                        }}
                         onChange={unloadDate => updateDraft(transport, { unloadDate })}
-                        disabled={!isPendingTab}
+                        disabled={isMobileView || !isPendingTab}
                         compact
                       />
                       </div>
-                      {isPendingTab && (
+                      {isPendingTab && !isMobileView && (
                         <>
                           <button
                             type="button"
@@ -1315,13 +1361,14 @@ export const TransportPaymentsScreen: React.FC = () => {
                       type="checkbox"
                       aria-label={`Gate pass for bill ${transport.billNumber}`}
                       checked={transport.gatepass === true}
-                      aria-disabled={(isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)}
+                      aria-disabled={isMobileView || (isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)}
                       title={isOwnerOnlyStatusTab && !canManageGatepass
                         ? 'Only owners can edit gate passes in delivery, finance, or paid tabs'
                         : transport.gatepass === true && !canManageGatepass
                           ? 'Only owners can mark the gate pass as unpaid'
                           : undefined}
-                      disabled={savingGatepassId === transport.id
+                      disabled={isMobileView
+                        || savingGatepassId === transport.id
                         || (isOwnerOnlyStatusTab && !canManageGatepass)
                         || (transport.gatepass === true && !canManageGatepass)}
                       onChange={() => {
@@ -1360,15 +1407,15 @@ export const TransportPaymentsScreen: React.FC = () => {
                   {isPendingTab && <td className="px-1 py-2">
                     <div className="flex items-center gap-1">
                       <div className="inline-flex shrink-0 rounded border border-slate-200 bg-slate-100 p-0.5">
-                        <button type="button" disabled={isRestrictedPendingTransport || exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'advance'} onClick={() => updateExportPaymentDraft(transport, { mode: 'advance' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'advance' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Adv</button>
-                        <button type="button" disabled={isRestrictedPendingTransport || exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'paid'} onClick={() => updateExportPaymentDraft(transport, { mode: 'paid' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'paid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Paid</button>
+                        <button type="button" disabled={isMobileView || isRestrictedPendingTransport || exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'advance'} onClick={() => updateExportPaymentDraft(transport, { mode: 'advance' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'advance' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Adv</button>
+                        <button type="button" disabled={isMobileView || isRestrictedPendingTransport || exportLocked || savingId === transport.id} aria-pressed={exportPaymentDraft.mode === 'paid'} onClick={() => updateExportPaymentDraft(transport, { mode: 'paid' })} className={`rounded px-1.5 py-1 text-[9px] font-semibold disabled:cursor-not-allowed ${exportPaymentDraft.mode === 'paid' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500'}`}>Paid</button>
                       </div>
-                      <DecimalInput aria-label="Export amount" value={exportPaymentDraft.amount} onChange={amount => updateExportPaymentDraft(transport, { amount })} disabled={isRestrictedPendingTransport || exportLocked || savingId === transport.id} className={`w-[72px] shrink-0 rounded px-1 py-1 text-right text-[11px] tabular-nums disabled:cursor-not-allowed ${exportLocked ? 'border-2 border-green-600 bg-green-50 text-green-800' : exportPaymentDraft.amount > 0 ? 'border-2 border-green-600 text-slate-900' : 'border border-slate-300 text-slate-900'}`} />
+                      <DecimalInput aria-label="Export amount" value={exportPaymentDraft.amount} onChange={amount => updateExportPaymentDraft(transport, { amount })} disabled={isMobileView || isRestrictedPendingTransport || exportLocked || savingId === transport.id} className={`w-[72px] shrink-0 rounded px-1 py-1 text-right text-[11px] tabular-nums disabled:cursor-not-allowed ${exportLocked ? 'border-2 border-green-600 bg-green-50 text-green-800' : exportPaymentDraft.amount > 0 ? 'border-2 border-green-600 text-slate-900' : 'border border-slate-300 text-slate-900'}`} />
                     </div>
                   </td>}
                   <td className="px-2 py-2"><input aria-label="Payment notes" value={draft.notes} onChange={event => updateDraft(transport, { notes: event.target.value })} disabled={disablePendingPaymentFields} className="w-full min-w-[150px] rounded border border-slate-300 px-1.5 py-1 text-[11px] text-slate-900 disabled:cursor-not-allowed disabled:opacity-70" /></td>
                   <td className="px-0 py-2">
-                    <select value={isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports ? transport.status : draft.status} onChange={event => updateDraft(transport, { status: event.target.value as TransportStatus })} disabled={isRestrictedPendingTransport || (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports)} className={`w-[68px] rounded border px-1 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${statusSelectColor}`}>
+                    <select value={isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports ? transport.status : draft.status} onChange={event => updateDraft(transport, { status: event.target.value as TransportStatus })} disabled={isMobileView || isRestrictedPendingTransport || (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports)} className={`w-[68px] rounded border px-1 py-1 text-[10px] font-semibold disabled:cursor-not-allowed disabled:opacity-70 ${statusSelectColor}`}>
                       <option value="DRAFT">Draft</option>
                       <option value="PENDING">Pending</option>
                       {activeStatus !== 'PENDING' && activeStatus !== 'FINANCE' && activeStatus !== 'PAID' && <option value="DELIVERY">Delivery</option>}
@@ -1378,7 +1425,7 @@ export const TransportPaymentsScreen: React.FC = () => {
                     </select>
                   </td>
                   <td className="px-0 py-2">
-                    <button type="button" disabled={savingId === transport.id || !hasChanges || isRestrictedPendingTransport || (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports)} onClick={() => void savePayment(transport)} className={`mx-auto block w-[56px] rounded px-1 py-1.5 text-[9px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${submittedRow && !hasChanges ? 'bg-emerald-700 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-700'}`}>
+                    <button type="button" disabled={isMobileView || savingId === transport.id || !hasChanges || isRestrictedPendingTransport || (isOwnerOnlyStatusTab && !canManageOwnerOnlyStatusTransports)} onClick={() => void savePayment(transport)} className={`mx-auto block w-[56px] rounded px-1 py-1.5 text-[9px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${submittedRow && !hasChanges ? 'bg-emerald-700 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-700'}`}>
                       {savingId === transport.id ? 'Saving...' : submittedRow && !hasChanges ? 'Submitted' : 'Submit'}
                     </button>
                   </td>
