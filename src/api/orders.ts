@@ -141,8 +141,24 @@ export function transformBackendOrderToFrontend(raw: any): Order {
         : rawGrossWeightUnit === 'quintal' || rawGrossWeightUnit === 'qtl'
         ? 'quintal'
         : 'mt';
+      const rawTransportType = String(transport.transport_type ?? transport.transportType ?? '').trim().toLowerCase();
+      const rawOrderless = transport.orderless ?? transport.orderless_flag ?? transport.orderlessFlag;
       return {
         id: String(transport.id),
+        direction: String(transport.direction || '').toLowerCase() === 'inward'
+          ? 'inward'
+          : String(transport.direction || '').toLowerCase() === 'outward'
+          ? 'outward'
+          : undefined,
+        transportType: rawTransportType === 'finance'
+          ? 'Finance'
+          : rawTransportType === 'delivery'
+          ? 'Delivery'
+          : rawTransportType
+          ? 'Normal'
+          : undefined,
+        orderless: rawOrderless === true || rawOrderless === 1 ||
+          (typeof rawOrderless === 'string' && !['false', '0', 'no', ''].includes(rawOrderless.trim().toLowerCase())),
         isBulk: rawIsBulk === true || rawIsBulk === 1 ||
           (typeof rawIsBulk === 'string' && ['true', '1'].includes(rawIsBulk.trim().toLowerCase())),
         vehicleCount: Number(transport.vehicle_nos ?? transport.vehicleNos) || 0,
@@ -153,6 +169,14 @@ export function transformBackendOrderToFrontend(raw: any): Order {
         unloadDate: transport.unload_date ?? null,
         vehicleNumber: String(transport.vehicle_no || ''),
         transporterName: String(transport.transporter || ''),
+        fromClientName: typeof transport.from_client === 'string'
+          ? transport.from_client
+          : transport.from_client?.name ?? transport.from_client_name ?? undefined,
+        toClientName: typeof transport.to_client === 'string'
+          ? transport.to_client
+          : transport.to_client?.name ?? transport.to_client_name ?? undefined,
+        secFromCount: Number(transport.sec_from_count) || 0,
+        secToCount: Number(transport.sec_to_count) || 0,
         grossWeightUnit,
         grossWeight: Number(transport.quantity) || 0,
         orderEntryQuantity: Number(transport.order_entry) || 0,

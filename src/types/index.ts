@@ -246,6 +246,9 @@ export interface Order {
 
 export interface OrderTransport {
   id: string;
+  direction?: TransportDirection;
+  transportType?: TransportType;
+  orderless?: boolean;
   isBulk?: boolean;
   vehicleCount?: number;
   fromClientCount?: number;
@@ -255,6 +258,10 @@ export interface OrderTransport {
   unloadDate?: string | null;
   vehicleNumber: string;
   transporterName: string;
+  fromClientName?: string;
+  toClientName?: string;
+  secFromCount?: number;
+  secToCount?: number;
   grossWeightUnit: QuantityUnit;
   grossWeight: number;
   orderEntryQuantity: number;

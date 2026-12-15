@@ -69,8 +69,10 @@ export const SecondaryLocations: React.FC<{
   options: TransportClientOption[];
   error?: string;
   onChange: (values: string[]) => void;
-}> = ({ kind, values, options, error, onChange }) => (
-  <>
+}> = ({ kind, values, options, error, onChange }) => {
+  let shouldFocusNewLocation = false;
+
+  return <>
     {values.map((clientId, index) => (
       <div key={index} className="mt-3">
         <label htmlFor={`transport-secondary-${kind}-${index}`} className="block text-xs font-medium text-slate-700 mb-1">
@@ -99,11 +101,28 @@ export const SecondaryLocations: React.FC<{
       </div>
     ))}
     {error && <p className="text-[10px] text-red-600 mt-1">{error}</p>}
-    <button type="button" disabled={values.length >= 4} onClick={() => onChange([...values, ''])} className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-blue-700 disabled:opacity-50">
+    <button
+      type="button"
+      disabled={values.length >= 4}
+      onKeyDown={event => {
+        if (event.key === 'Enter' && !event.repeat) shouldFocusNewLocation = true;
+      }}
+      onClick={() => {
+        onChange([...values, '']);
+        if (shouldFocusNewLocation) {
+          window.requestAnimationFrame(() => {
+            const newLocationInput = document.getElementById(`transport-secondary-${kind}-${values.length}`);
+            if (newLocationInput instanceof HTMLInputElement) newLocationInput.focus();
+            else console.error(`New secondary ${kind} input was not found`);
+          });
+        }
+      }}
+      className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-blue-700 disabled:opacity-50"
+    >
       <Plus className="w-3.5 h-3.5" /> Add secondary {kind}
     </button>
   </>
-);
+};
 
 export const TransportFormScreen: React.FC = () => {
   const {

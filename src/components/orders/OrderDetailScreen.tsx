@@ -5,6 +5,8 @@ import {
   ArrowLeft,
   Truck,
   ArrowRight,
+  ArrowDownLeft,
+  ArrowUpRight,
   Calendar,
   Edit,
   Building,
@@ -17,7 +19,7 @@ import {
   Layers
 } from 'lucide-react';
 import { OrderProgressBar } from '../common/OrderProgressBar';
-import { formatCurrency, formatQuantityWithUnit, getUnitLabel, formatDate, formatTime, getDaysRemaining, getTransportStatusBadge } from '../../utils/formatters';
+import { formatCurrency, formatQuantityWithUnit, getUnitLabel, formatDate, formatTime, getDaysRemaining } from '../../utils/formatters';
 import { OrderPrintDocument } from './OrderPrintDocument';
 
 export const OrderDetailScreen: React.FC = () => {
@@ -136,6 +138,9 @@ export const OrderDetailScreen: React.FC = () => {
     .filter(t => t.items.some(item => item.orderId === order.id))
     .map(t => ({
       id: t.id,
+      direction: t.direction,
+      transportType: t.transportType,
+      orderless: t.orderless,
       isBulk: t.bulkTransport,
       vehicleCount: t.vehicleCount,
       fromClientCount: t.fromClientCount,
@@ -145,6 +150,10 @@ export const OrderDetailScreen: React.FC = () => {
       unloadDate: t.unloadDate,
       vehicleNumber: t.vehicleNumber,
       transporterName: transporterMap.get(t.transporterId) || 'Direct Transport',
+      fromClientName: clientMap.get(t.fromClientId) || t.fromClientName,
+      toClientName: clientMap.get(t.toClientId) || t.toClientName,
+      secFromCount: t.secondaryFromClients?.length || 0,
+      secToCount: t.secondaryToClients?.length || 0,
       grossWeightUnit: t.grossWeightUnit || 'mt',
       grossWeight: t.grossWeight,
       orderEntryQuantity: t.items.find(item => item.orderId === order.id)?.orderEntryQuantity
@@ -460,26 +469,54 @@ export const OrderDetailScreen: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
-                <th className="px-2 py-2">Load Date</th>
-                <th className="px-2 py-2">Bill</th>
-                <th className="px-2 py-2">Vehicle</th>
-                <th className="px-2 py-2 pr-0">Transporter</th>
-                <th className="px-2 py-2 pl-0 text-right">Gross Wt ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
-                <th className="px-2 py-2 pr-4 text-right">Order Entry ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
-                <th className="px-2 py-2 pl-4">Unload Date</th>
-                <th className="px-2 py-2">Status</th>
+                <th aria-hidden="true" className="sticky left-0 top-0 z-20 w-[4px] min-w-[4px] max-w-[4px] bg-slate-50 p-0" />
+                <th className="px-4 py-3">Load Date</th>
+                <th className="px-4 py-3">Bill</th>
+                <th className="px-4 py-3">Vehicle</th>
+                <th className="px-4 py-3">Transporter</th>
+                <th className="px-4 py-3">Route</th>
+                <th className="px-4 py-3 text-right">Gross Wt ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
+                <th className="px-4 py-3 text-right">Order Entry ({order.unit === 'quintal' ? 'QTL' : order.unit === 'kg' ? 'KG' : 'MT'})</th>
+                <th className="px-4 py-3">Unload Date</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {relatedTransports.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-500">
+                  <td colSpan={9} className="py-8 text-center text-slate-500">
                     No transport entries have been allocated to this order yet.
                   </td>
                 </tr>
               ) : (
                 relatedTransports.map((t) => {
-                  const badge = getTransportStatusBadge(t.status.toUpperCase());
+                  const status = t.status.toUpperCase();
+                  const isInward = t.direction === 'inward';
+                  const primaryClientName = isInward ? t.fromClientName : t.toClientName;
+                  const primaryClientCount = isInward ? t.secFromCount : t.secToCount;
+                  const secondaryClientName = isInward ? t.toClientName : t.fromClientName;
+                  const secondaryClientCount = isInward ? t.secToCount : t.secFromCount;
+                  const rowBgClass = status === 'DRAFT'
+                    ? 'bg-slate-50/70 hover:bg-slate-100/70'
+                    : status === 'PENDING'
+                    ? 'bg-amber-50/50 hover:bg-amber-100/60'
+                    : status === 'DELIVERY'
+                    ? 'bg-blue-50/50 hover:bg-blue-100/60'
+                    : status === 'FINANCE'
+                    ? 'bg-purple-50/50 hover:bg-purple-100/60'
+                    : status === 'REJECTED'
+                    ? 'bg-red-50/50 hover:bg-red-100/60'
+                    : 'bg-emerald-50/50 hover:bg-emerald-100/60';
+                  const rowStatusStripeClass = status === 'DRAFT'
+                    ? 'bg-slate-400'
+                    : status === 'PENDING'
+                    ? 'bg-amber-500'
+                    : status === 'DELIVERY'
+                    ? 'bg-blue-500'
+                    : status === 'FINANCE'
+                    ? 'bg-purple-500'
+                    : status === 'REJECTED'
+                    ? 'bg-red-500'
+                    : 'bg-emerald-500';
                   const transporterName = t.transporterName || 'Direct Transport';
 
                   return (
@@ -496,20 +533,39 @@ export const OrderDetailScreen: React.FC = () => {
                         event.preventDefault();
                         if (loadingTransportId !== t.id) void handleViewTransport(t.id, t.isBulk);
                       }}
-                      className={`cursor-pointer transition-colors hover:bg-slate-50/70 focus-visible:outline-2 focus-visible:outline-blue-600 ${
+                      className={`${rowBgClass} cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-blue-600 ${
                         loadingTransportId === t.id ? 'cursor-wait' : ''
                       }`}
                     >
-                      <td className="px-2 py-2 text-slate-600 tabular-nums">
+                      <td
+                        aria-hidden="true"
+                        className={`sticky left-0 z-20 w-[4px] min-w-[4px] max-w-[4px] p-0 ${rowStatusStripeClass}`}
+                      />
+                      <td className="px-4 py-3 text-slate-600 tabular-nums">
                         {formatDate(t.loadingDate)}
                       </td>
-                      <td className="px-2 py-2 font-mono font-medium text-slate-900">
+                      <td className="px-4 py-3 font-mono font-medium text-slate-900">
                         <div className="flex items-center gap-1.5">
+                          {t.transportType && t.transportType !== 'Normal' && (
+                            <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
+                              t.transportType === 'Finance'
+                                ? 'border-purple-200 bg-purple-50 text-purple-800'
+                                : 'border-blue-200 bg-blue-50 text-blue-800'
+                            }`}>
+                              {t.transportType === 'Finance' ? 'FIN' : 'DEL'}
+                            </span>
+                          )}
                           <span>{t.billNumber || '-'}</span>
+                          {loadingTransportId === t.id && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-500" aria-label="Opening transport" />}
                           {t.isBulk && (
                             <span className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-teal-800">
                               <Layers className="h-2.5 w-2.5" aria-hidden="true" />
                               Bulk
+                            </span>
+                          )}
+                          {t.orderless && (
+                            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 font-sans text-[9px] font-semibold tracking-wide text-amber-800">
+                              Orderless
                             </span>
                           )}
                         </div>
@@ -520,7 +576,7 @@ export const OrderDetailScreen: React.FC = () => {
                           </div>
                         )}
                       </td>
-                      <td className="px-2 py-2">
+                      <td className="px-4 py-3">
                         <div className="font-mono font-bold text-slate-900">
                           {t.isBulk ? `${t.vehicleCount ?? 0} Vehicles` : t.vehicleNumber || '-'}
                         </div>
@@ -528,25 +584,37 @@ export const OrderDetailScreen: React.FC = () => {
                           <div className="text-[10px] text-slate-500">From {t.fromClientCount ?? 0} Locations</div>
                         )}
                       </td>
-                      <td className="max-w-[10rem] truncate px-2 py-2 pr-0 text-slate-700" title={transporterName}>
+                      <td className="max-w-[10rem] truncate px-4 py-3 text-slate-700" title={transporterName}>
                         {transporterName.length > 25 ? `${transporterName.slice(0, 25)}...` : transporterName}
                       </td>
-                      <td className="px-2 py-2 pl-0 text-right font-semibold text-blue-700 tabular-nums">
+                      <td className="max-w-[220px] px-4 py-3">
+                        <div className="min-w-0" title={`${isInward ? t.fromClientName || '-' : t.toClientName || '-'} → ${isInward ? t.toClientName || '-' : t.fromClientName || '-'}`}>
+                          <div className="flex min-w-0 items-center gap-1">
+                            {isInward ? (
+                              <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+                            ) : (
+                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+                            )}
+                            <span className="truncate text-xs font-semibold text-slate-800">{primaryClientName || '-'}</span>
+                            {!!primaryClientCount && <span className="shrink-0 text-xs font-semibold text-slate-600">(+{primaryClientCount})</span>}
+                          </div>
+                          <div className="mt-0.5 flex min-w-0 items-center gap-1">
+                            <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                              {isInward ? 'To' : 'From'}
+                            </span>
+                            <span className="truncate text-[11px] font-medium text-slate-600">{secondaryClientName || '-'}</span>
+                            {!!secondaryClientCount && <span className="shrink-0 text-[11px] font-medium text-slate-600">(+{secondaryClientCount})</span>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold text-blue-700 tabular-nums">
                         {formatQuantityWithUnit(convertTransportWeightToOrderUnit(t.grossWeight, t.grossWeightUnit), order.unit)}
                       </td>
-                      <td className="px-2 py-2 pr-4 text-right tabular-nums text-slate-700">
+                      <td className="px-4 py-3 text-right tabular-nums text-slate-700">
                         {formatQuantityWithUnit(convertTransportWeightToOrderUnit(t.orderEntryQuantity, t.grossWeightUnit), order.unit)}
                       </td>
-                      <td className="px-2 py-2 pl-4 text-slate-600 tabular-nums">
+                      <td className="px-4 py-3 text-slate-600 tabular-nums">
                         {formatDate(t.unloadDate)}
-                      </td>
-                      <td className="px-2 py-2">
-                        <span className="inline-flex items-center gap-1">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold border ${badge.bg} ${badge.text} ${badge.border}`}>
-                            {badge.label}
-                          </span>
-                          {loadingTransportId === t.id && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />}
-                        </span>
                       </td>
                     </tr>
                   );

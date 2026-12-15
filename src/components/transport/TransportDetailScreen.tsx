@@ -642,6 +642,7 @@ export const TransportDetailScreen: React.FC = () => {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
               <tr>
+                <th aria-hidden="true" className="sticky left-0 top-0 z-20 w-[4px] min-w-[4px] max-w-[4px] bg-slate-50 p-0" />
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ORDER NO</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">COMMODITY</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ROUTE / PARTY</th>
@@ -667,10 +668,15 @@ export const TransportDetailScreen: React.FC = () => {
                 const partyName = isSalesOrder ? toClientName : fromClientName;
                 const billingFirmName = isSalesOrder ? fromClientName : toClientName;
                 const rowBgClass = ord?.status === 'COMPLETED'
-                  ? 'bg-emerald-50/40 hover:bg-emerald-100/60 border-l-4 border-l-emerald-500'
+                  ? 'bg-emerald-50/40 hover:bg-emerald-100/60'
                   : ord?.status === 'DRAFT'
-                  ? 'bg-slate-100/60 hover:bg-slate-200/60 border-l-4 border-l-slate-400 text-slate-700'
-                  : 'bg-amber-50/40 hover:bg-amber-100/60 border-l-4 border-l-amber-500';
+                  ? 'bg-slate-100/60 hover:bg-slate-200/60 text-slate-700'
+                  : 'bg-amber-50/40 hover:bg-amber-100/60';
+                const rowStatusStripeClass = ord?.status === 'COMPLETED'
+                  ? 'bg-emerald-500'
+                  : ord?.status === 'DRAFT'
+                  ? 'bg-slate-400'
+                  : 'bg-amber-500';
                 const itemCommodityName = item.orderCommodity || (ord ? commodityMap.get(ord.commodityId)?.name : commodityName);
                 const itemCommodityType = item.orderCommodityType || (ord ? commodityMap.get(ord.commodityId)?.type : commodityType);
                 const orderUnit = item.orderSizeUnit || ord?.remQuantityUnit || ord?.unit || 'mt';
@@ -709,6 +715,10 @@ export const TransportDetailScreen: React.FC = () => {
                     aria-label={item.orderId ? `View order ${orderNumber}` : undefined}
                     className={`${rowBgClass} transition-colors ${item.orderId ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600' : ''}`}
                   >
+                    <td
+                      aria-hidden="true"
+                      className={`sticky left-0 z-20 w-[4px] min-w-[4px] max-w-[4px] p-0 ${rowStatusStripeClass}`}
+                    />
                     <td className="px-4 py-3 font-mono font-bold text-slate-900">
                       {item.orderId ? (
                         <button
