@@ -360,12 +360,34 @@ export const TransportDetailScreen: React.FC = () => {
               <span className="text-emerald-700 block text-[10px] uppercase font-bold">Destination (To)</span>
               <div className="font-bold text-slate-900 text-sm">{toClientName}</div>
               <div className="text-slate-500 text-[11px]">{toClient?.city}</div>
+              {!!transport.secondaryToClients?.length && (
+                <div className="mt-2">
+                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Secondary Destinations</span>
+                  {transport.secondaryToClients.map((client, index) => (
+                    <div key={`${client.id}-${index}`} className="flex gap-1 text-xs text-slate-500">
+                      <span>{index + 1}.</span>
+                      <span>{clientMap.get(client.id)?.name || client.name || `Client #${client.id}`}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="pt-1">
-              <span className="text-slate-400 block text-[10px] uppercase font-semibold">Origin (From)</span>
-              <div className="font-medium text-slate-700 text-sm">{fromClientName}</div>
+              <span className="text-emerald-700 block text-[10px] uppercase font-bold">Origin (From)</span>
+              <div className="font-bold text-slate-900 text-sm">{fromClientName}</div>
               <div className="text-slate-500 text-[11px]">{fromClient?.city}</div>
+              {!!transport.secondaryFromClients?.length && (
+                <div className="mt-2">
+                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Secondary Origins</span>
+                  {transport.secondaryFromClients.map((client, index) => (
+                    <div key={`${client.id}-${index}`} className="flex gap-1 text-xs text-slate-500">
+                      <span>{index + 1}.</span>
+                      <span>{clientMap.get(client.id)?.name || client.name || `Client #${client.id}`}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="pt-2 border-t border-slate-100">

@@ -13,6 +13,7 @@ export interface BillHisaabOrder {
   from_client: string | null;
   to_client: string | null;
   commodity: string | null;
+  notes: string | null;
 }
 
 export interface BillHisaabSearchResult {
@@ -76,7 +77,8 @@ export const billsApi = {
             rate: orderValue(order.rate),
             from_client: orderText(order.from_client),
             to_client: orderText(order.to_client),
-            commodity: orderText(order.commodity)
+            commodity: orderText(order.commodity),
+            notes: orderText(order.notes)
           }))
         : []
     };

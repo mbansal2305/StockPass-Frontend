@@ -63,6 +63,48 @@ const sameId = (left: string, right: string): boolean => {
   return /^\d+$/.test(leftId) && /^\d+$/.test(rightId) && Number(leftId) === Number(rightId);
 };
 
+export const SecondaryLocations: React.FC<{
+  kind: 'origin' | 'destination';
+  values: string[];
+  options: TransportClientOption[];
+  error?: string;
+  onChange: (values: string[]) => void;
+}> = ({ kind, values, options, error, onChange }) => (
+  <>
+    {values.map((clientId, index) => (
+      <div key={index} className="mt-3">
+        <label htmlFor={`transport-secondary-${kind}-${index}`} className="block text-xs font-medium text-slate-700 mb-1">
+          Secondary {kind === 'origin' ? 'Origin' : 'Destination'} {index + 1}
+        </label>
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchableSelect
+              id={`transport-secondary-${kind}-${index}`}
+              value={clientId}
+              onChange={value => onChange(values.map((id, i) => i === index ? value : id))}
+              placeholder={`Select or search secondary ${kind}`}
+              highlightFirstMatch
+              selectOnTab
+              options={options.map(location => ({
+                id: location.id,
+                label: `${location.name}${location.city ? ` (${location.city})` : ''}`,
+                searchText: `${location.city || ''} ${location.clientType || ''}`
+              }))}
+            />
+          </div>
+          <button type="button" aria-label={`Remove secondary ${kind} ${index + 1}`} onClick={() => onChange(values.filter((_, i) => i !== index))} className="p-2 text-red-500 hover:bg-red-50 rounded">
+            <Trash2 className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    ))}
+    {error && <p className="text-[10px] text-red-600 mt-1">{error}</p>}
+    <button type="button" disabled={values.length >= 4} onClick={() => onChange([...values, ''])} className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-blue-700 disabled:opacity-50">
+      <Plus className="w-3.5 h-3.5" /> Add secondary {kind}
+    </button>
+  </>
+);
+
 export const TransportFormScreen: React.FC = () => {
   const {
     transports,
@@ -103,6 +145,8 @@ export const TransportFormScreen: React.FC = () => {
     commodityId: prefillCommodityId || '',
     fromClientId: prefillFromClientId || '',
     toClientId: prefillToClientId || '',
+    secondaryFromClientIds: [] as string[],
+    secondaryToClientIds: [] as string[],
     vehicleNumber: '',
     transportType: 'Normal' as TransportType,
     transporterId: '',
@@ -194,11 +238,17 @@ export const TransportFormScreen: React.FC = () => {
       }]
       : [])
   ];
-  const locationOptions = [
-    ...locations,
+  const locationOptions = [...locations];
+  [
     ...getFallbackOption(existingTransport?.fromClientId || '', existingTransport?.fromClientName),
-    ...getFallbackOption(existingTransport?.toClientId || '', existingTransport?.toClientName)
-  ];
+    ...getFallbackOption(existingTransport?.toClientId || '', existingTransport?.toClientName),
+    ...(existingTransport?.secondaryFromClients || []),
+    ...(existingTransport?.secondaryToClients || [])
+  ].forEach(location => {
+    if (location.name && !locationOptions.some(option => sameId(option.id, location.id))) {
+      locationOptions.push({ id: location.id, name: location.name });
+    }
+  });
   const agencyOptionsWithFallback = [
     ...agencyOptions,
     ...(existingTransport?.transporterId && existingTransport.transporterName
@@ -304,6 +354,8 @@ export const TransportFormScreen: React.FC = () => {
         commodityId: existingTransport.commodityId,
         fromClientId: existingTransport.fromClientId,
         toClientId: existingTransport.toClientId,
+        secondaryFromClientIds: (existingTransport.secondaryFromClients || []).map(client => client.id),
+        secondaryToClientIds: (existingTransport.secondaryToClients || []).map(client => client.id),
         vehicleNumber: existingTransport.vehicleNumber,
         transportType,
         transporterId: existingTransport.transporterId || '',
@@ -680,6 +732,10 @@ export const TransportFormScreen: React.FC = () => {
     if (formData.fromClientId === formData.toClientId) {
       newErrors.toClientId = 'Origin and destination cannot be the same';
     }
+    if (formData.secondaryFromClientIds.length > 4) newErrors.secondaryFromClientIds = 'At most 4 secondary origins are allowed';
+    else if (formData.secondaryFromClientIds.some(id => !id)) newErrors.secondaryFromClientIds = 'Select or remove each secondary origin';
+    if (formData.secondaryToClientIds.length > 4) newErrors.secondaryToClientIds = 'At most 4 secondary destinations are allowed';
+    else if (formData.secondaryToClientIds.some(id => !id)) newErrors.secondaryToClientIds = 'Select or remove each secondary destination';
     if (formData.grossWeight <= 0) newErrors.grossWeight = 'Gross weight must be greater than zero';
     if (formData.rent < 0) newErrors.rent = 'Freight rent cannot be negative';
 
@@ -749,6 +805,8 @@ export const TransportFormScreen: React.FC = () => {
         commodityId: formData.commodityId,
         fromClientId: formData.fromClientId,
         toClientId: formData.toClientId,
+        secondaryFromClients: formData.secondaryFromClientIds.map(id => ({ id })),
+        secondaryToClients: formData.secondaryToClientIds.map(id => ({ id })),
         vehicleNumber: formData.vehicleNumber.trim().toUpperCase(),
         transportType: formData.transportType,
         transporterId: formData.transporterId || null,
@@ -1055,6 +1113,13 @@ export const TransportFormScreen: React.FC = () => {
                   searchText: `${location.city || ''} ${location.clientType || ''}`
                 }))}
               />
+              <SecondaryLocations
+                kind="origin"
+                values={formData.secondaryFromClientIds}
+                options={locationOptions}
+                error={errors.secondaryFromClientIds}
+                onChange={secondaryFromClientIds => setFormData(previous => ({ ...previous, secondaryFromClientIds }))}
+              />
             </div>
 
             <div>
@@ -1075,6 +1140,13 @@ export const TransportFormScreen: React.FC = () => {
               {errors.toClientId && (
                 <p className="text-[10px] text-red-600 mt-1">{errors.toClientId}</p>
               )}
+              <SecondaryLocations
+                kind="destination"
+                values={formData.secondaryToClientIds}
+                options={locationOptions}
+                error={errors.secondaryToClientIds}
+                onChange={secondaryToClientIds => setFormData(previous => ({ ...previous, secondaryToClientIds }))}
+              />
             </div>
           </div>
         </div>

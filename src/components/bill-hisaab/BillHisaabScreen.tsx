@@ -609,6 +609,11 @@ export const BillHisaabScreen: React.FC = () => {
                       {order.rate != null && <span className="font-medium text-slate-700">Rate {order.rate}</span>}
                       {order.expiry_date && <span className="text-slate-500">Expires {order.expiry_date}</span>}
                     </div>
+                    {order.notes && (
+                      <p className="mt-1 whitespace-pre-wrap break-words text-[11px] text-slate-600">
+                        <span className="font-semibold text-slate-700">Notes:</span> {order.notes}
+                      </p>
+                    )}
                   </div>
                   {remaining !== null && Number.isFinite(remaining) && (
                     <div className="shrink-0 text-right">

@@ -33,6 +33,8 @@ export interface DashboardInTransitTransport {
   from_client: string | null;
   from_client_nos: number | null;
   to_client: string | null;
+  sec_from_count?: number | null;
+  sec_to_count?: number | null;
   billing_firm: string | null;
   commodity: string | null;
   gross_wt: number;

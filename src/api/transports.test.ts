@@ -44,6 +44,55 @@ test('transport add, update and get preserve direction', async t => {
   assert.equal(loaded.direction, 'inward');
 });
 
+test('transport add, update and get round-trip secondary route clients', async t => {
+  const raw = {
+    id: 101,
+    sec_from_clients: [{ client_id: 12, client: 'Godown 4' }, { client_id: 13, client: 'Airport' }],
+    sec_to_clients: [{ client_id: 14, client: 'Godown 8' }, { client_id: 16, client: 'Ashok Godown' }]
+  };
+  const post = t.mock.method(apiClient, 'postForm', async () => ({ data: raw }));
+  const patch = t.mock.method(apiClient, 'patchForm', async () => ({ data: raw }));
+  t.mock.method(apiClient, 'get', async () => ({ data: raw }));
+
+  const added = await transportsApi.add({
+    billingFirmId: '5', commodityId: '3', orderless: true,
+    secondaryFromClients: [{ id: '12' }, { id: '13' }],
+    secondaryToClients: [{ id: '14' }, { id: '16' }]
+  });
+  const updated = await transportsApi.update({
+    id: '101', billingFirmId: '5', commodityId: '3',
+    secondaryFromClients: [], secondaryToClients: [{ id: '16' }]
+  });
+  const loaded = await transportsApi.get('101');
+
+  const addForm = post.mock.calls[0].arguments[1];
+  const updateForm = patch.mock.calls[0].arguments[1];
+  assert.ok(addForm);
+  assert.ok(updateForm);
+  assert.equal(addForm.get('sec_from_clients'), '[12,13]');
+  assert.equal(addForm.get('sec_to_clients'), '[14,16]');
+  assert.equal(updateForm.get('sec_from_clients'), '[]');
+  assert.equal(updateForm.get('sec_to_clients'), '[16]');
+  for (const transport of [added, updated, loaded]) {
+    assert.deepEqual(transport.secondaryFromClients, [{ id: '12', name: 'Godown 4' }, { id: '13', name: 'Airport' }]);
+    assert.deepEqual(transport.secondaryToClients, [{ id: '14', name: 'Godown 8' }, { id: '16', name: 'Ashok Godown' }]);
+  }
+});
+
+test('secondary clients are omitted from partial updates and invalid IDs are rejected', async t => {
+  const patch = t.mock.method(apiClient, 'patchForm', async () => ({ data: { id: 1 } }));
+  await transportsApi.update({ id: '1', billingFirmId: '5', commodityId: '3' });
+  const form = patch.mock.calls[0].arguments[1];
+  assert.ok(form);
+  assert.equal(form.has('sec_from_clients'), false);
+  assert.equal(form.has('sec_to_clients'), false);
+  await assert.rejects(
+    transportsApi.update({ id: '1', billingFirmId: '5', commodityId: '3', secondaryFromClients: [{ id: '' }] }),
+    /Invalid secondary transport client ID/
+  );
+  assert.throws(() => transformBackendTransport({ sec_from_clients: [{ client: 'Missing ID' }] }), /Invalid secondary transport client ID/);
+});
+
 test('bulk transport status update sends its id and lowercase status as form data', async t => {
   const patch = t.mock.method(apiClient, 'patchForm', async () => ({
     success: true,

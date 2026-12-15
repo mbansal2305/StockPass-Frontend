@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, ArrowDownLeft, ArrowRight, ArrowUpRight, Building2, CheckCircle2, ClipboardList, Clock, Layers, Loader2, Plus, RefreshCw, ShoppingCart, Truck } from 'lucide-react';
-import { dashboardApi, DashboardData, DashboardTimeRange } from '../../api/dashboard';
+import { dashboardApi, DashboardData, DashboardInTransitTransport, DashboardTimeRange } from '../../api/dashboard';
 import { useApp } from '../../context/AppContext';
 import { formatCurrency, formatDate, formatQuantityWithUnit, getTransportStatusBadge } from '../../utils/formatters';
 
@@ -37,6 +37,41 @@ const getLoadingAgeDays = (loadingDate: string | null): number | null => {
 
   if (daysAgo < 0) return null;
   return daysAgo;
+};
+
+export const PendingTransportRoute: React.FC<{
+  transport: Pick<DashboardInTransitTransport, 'bulk_transport' | 'direction' | 'from_client' | 'from_client_nos' | 'to_client' | 'sec_from_count' | 'sec_to_count'>;
+}> = ({ transport }) => {
+  const isInward = !transport.bulk_transport && transport.direction === 'inward';
+  const fromCount = transport.bulk_transport ? 0 : transport.sec_from_count ?? 0;
+  const toCount = transport.sec_to_count ?? 0;
+  const firstCount = isInward ? fromCount : toCount;
+  const secondCount = isInward ? toCount : fromCount;
+
+  return (
+    <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px]">
+      {isInward ? (
+        <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+      ) : (
+        <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+      )}
+      <div className="flex min-w-0 items-center">
+        <span className="truncate font-semibold text-slate-800">{isInward ? transport.from_client || '-' : transport.to_client || '-'}</span>
+        {firstCount > 0 && <span className="shrink-0 font-semibold text-slate-600">(+{firstCount})</span>}
+      </div>
+      <span className="shrink-0 text-slate-400">{isInward ? 'To' : 'From'}</span>
+      <div className="flex min-w-0 items-center">
+        <span className={`truncate text-slate-500 ${transport.bulk_transport ? 'font-semibold' : ''}`}>
+          {transport.bulk_transport
+            ? `${transport.from_client_nos ?? 0} Locations`
+            : isInward
+              ? transport.to_client || '-'
+              : transport.from_client || '-'}
+        </span>
+        {secondCount > 0 && <span className="shrink-0 text-slate-500">(+{secondCount})</span>}
+      </div>
+    </div>
+  );
 };
 
 export const DashboardScreen: React.FC = () => {
@@ -321,7 +356,6 @@ export const DashboardScreen: React.FC = () => {
                       ? 'today'
                       : `${loadingAgeDays} ${loadingAgeDays === 1 ? 'day' : 'days'} ago`;
                   const transportType = transport.transport_type?.trim().toLowerCase();
-                  const isInward = !transport.bulk_transport && transport.direction === 'inward';
                   return (
                     <div key={transport.id} onClick={() => {
                       if (transport.bulk_transport) {
@@ -368,22 +402,7 @@ export const DashboardScreen: React.FC = () => {
                               </span>
                             </span>
                           </div>
-                          <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[10px]">
-                            {isInward ? (
-                              <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-                            ) : (
-                              <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
-                            )}
-                            <span className="truncate font-semibold text-slate-800">{isInward ? transport.from_client || '-' : transport.to_client || '-'}</span>
-                            <span className="shrink-0 text-slate-400">{isInward ? 'To' : 'From'}</span>
-                            <span className={`truncate text-slate-500 ${transport.bulk_transport ? 'font-semibold' : ''}`}>
-                              {transport.bulk_transport
-                                ? `${transport.from_client_nos ?? 0} Locations`
-                                : isInward
-                                  ? transport.to_client || '-'
-                                  : transport.from_client || '-'}
-                            </span>
-                          </div>
+                          <PendingTransportRoute transport={transport} />
                           <div className="flex flex-wrap items-center gap-x-2 text-[11px] mt-1">
                             <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-medium">{transport.commodity || '-'}</span>
                             <span className="text-slate-500"><span className="font-semibold text-blue-700">{formatQuantityWithUnit(Number(transport.gross_wt), transport.quantity_unit)}</span></span>

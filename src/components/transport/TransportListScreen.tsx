@@ -102,6 +102,51 @@ export const GatePassStatusBadge: React.FC<Pick<Transport, 'anugya' | 'gatepass'
   );
 };
 
+export const TransportRoute: React.FC<{
+  transport: Transport;
+  fromClient: string;
+  toClient: string;
+  onSelect: (id: string, name: string) => void;
+}> = ({ transport, fromClient, toClient, onSelect }) => {
+  const isInward = transport.direction === 'inward';
+  const fromCount = transport.bulkTransport ? 0 : transport.secondaryFromClients?.length || 0;
+  const toCount = transport.secondaryToClients?.length || 0;
+  const primaryCount = isInward ? fromCount : toCount;
+  const otherCount = isInward ? toCount : fromCount;
+
+  return (
+    <>
+      <div className="flex items-center gap-1.5 min-w-0" title={isInward ? fromClient : toClient}>
+        {isInward ? (
+          <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
+        ) : (
+          <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
+        )}
+        <div className="flex min-w-0 items-center">
+          <RouteClientButton
+            clientId={isInward ? transport.fromClientId : transport.toClientId}
+            name={isInward ? fromClient : toClient}
+            onSelect={onSelect}
+            disabled={isInward && Boolean(transport.bulkTransport)}
+          />
+          {primaryCount > 0 && <span className="shrink-0 text-xs font-semibold text-slate-600">(+{primaryCount})</span>}
+        </div>
+      </div>
+      <div className="mt-0.5 flex items-center gap-1.5 min-w-0" title={isInward ? toClient : fromClient}>
+        <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+          {isInward ? 'To' : 'From'}
+        </span>
+        <div className="flex min-w-0 items-center">
+          <span className={`truncate text-[11px] font-medium text-slate-600 ${transport.bulkTransport ? 'font-semibold' : ''}`}>
+            {isInward ? toClient : fromClient}
+          </span>
+          {otherCount > 0 && <span className="shrink-0 text-[11px] font-medium text-slate-600">(+{otherCount})</span>}
+        </div>
+      </div>
+    </>
+  );
+};
+
 export const TransportListScreen: React.FC = () => {
   const {
     currentUser,
@@ -947,7 +992,7 @@ export const TransportListScreen: React.FC = () => {
                 </th>
                 <th className="sticky top-0 z-10 bg-slate-50 w-[140px] max-w-[140px] px-4 py-3">VEHICLE</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">COMMODITY</th>
-                <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3">ROUTE (TO / FROM)</th>
+                <th className="sticky top-0 z-10 min-w-[220px] bg-slate-50 px-4 py-3">ROUTE (TO / FROM)</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">GROSS WEIGHT</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">BHARTI (KG)</th>
                 <th className="sticky top-0 z-10 bg-slate-50 px-4 py-3 text-right">RECEIVED WEIGHT</th>
@@ -1162,34 +1207,13 @@ export const TransportListScreen: React.FC = () => {
                       </td>
 
                       {/* Route */}
-                      <td className="px-4 py-3 max-w-[180px]">
-                        <div
-                          className="flex items-center gap-1.5 min-w-0"
-                          title={t.direction === 'inward' ? fromClient : toClient}
-                        >
-                          {t.direction === 'inward' ? (
-                            <ArrowDownLeft className="h-3.5 w-3.5 shrink-0 text-emerald-700" aria-hidden="true" />
-                          ) : (
-                            <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-blue-700" aria-hidden="true" />
-                          )}
-                          <RouteClientButton
-                            clientId={t.direction === 'inward' ? t.fromClientId : t.toClientId}
-                            name={t.direction === 'inward' ? fromClient : toClient}
-                            onSelect={(id, name) => setRouteClient({ id, name })}
-                            disabled={t.direction === 'inward' && Boolean(t.bulkTransport)}
-                          />
-                        </div>
-                        <div
-                          className="mt-0.5 flex items-center gap-1.5 min-w-0"
-                          title={t.direction === 'inward' ? toClient : fromClient}
-                        >
-                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-slate-600">
-                            {t.direction === 'inward' ? 'To' : 'From'}
-                          </span>
-                          <span className={`truncate text-[11px] font-medium text-slate-600 ${t.bulkTransport ? 'font-semibold' : ''}`}>
-                            {t.direction === 'inward' ? toClient : fromClient}
-                          </span>
-                        </div>
+                      <td className="px-4 py-3 max-w-[220px]">
+                        <TransportRoute
+                          transport={t}
+                          fromClient={fromClient}
+                          toClient={toClient}
+                          onSelect={(id, name) => setRouteClient({ id, name })}
+                        />
                       </td>
 
                       {/* Gross Weight */}

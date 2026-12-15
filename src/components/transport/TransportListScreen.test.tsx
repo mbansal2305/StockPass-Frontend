@@ -4,7 +4,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { apiClient } from '../../api/client';
 import { transformBackendTransport, transportsApi } from '../../api/transports';
-import { GatePassStatusBadge } from './TransportListScreen';
+import { GatePassStatusBadge, TransportRoute } from './TransportListScreen';
 import { RouteClientButton } from './RouteClientDetails';
 
 test('gate pass badge reflects anugya and gatepass flags from the list API', async t => {
@@ -70,4 +70,44 @@ test('route does not offer client details for missing IDs or aggregated inward l
     );
     assert.doesNotMatch(markup, /<button/);
   }
+});
+
+test('route shows secondary client counts on the correct side for both directions', async t => {
+  t.mock.method(apiClient, 'post', async () => ({
+    data: {
+      results: ['outward', 'inward'].map((direction, index) => ({
+        id: index + 1,
+        direction,
+        from_client_id: 12,
+        to_client_id: 14,
+        sec_from_clients: [{ client_id: 13, client: 'Extra origin' }],
+        sec_to_clients: [{ client_id: 15, client: 'Extra destination' }, { client_id: 16, client: 'Another destination' }]
+      }))
+    }
+  }));
+  const { results } = await transportsApi.listPaginated();
+  for (const transport of results) {
+    const markup = renderToStaticMarkup(
+      <TransportRoute transport={transport} fromClient="Origin" toClient="Destination" onSelect={() => {}} />
+    );
+    const destination = markup.indexOf('>Destination<');
+    const origin = markup.indexOf('>Origin<');
+    const toCount = markup.indexOf('(+2)');
+    const fromCount = markup.indexOf('(+1)');
+    assert.ok(destination >= 0 && toCount > destination && origin >= 0 && fromCount > origin);
+    if (transport.direction === 'outward') assert.ok(toCount < origin);
+    else assert.ok(fromCount < destination);
+  }
+});
+
+test('route omits zero counts and does not add secondary origins to bulk aggregates', () => {
+  const transport = transformBackendTransport({
+    bulk_transport: true,
+    direction: 'inward',
+    sec_from_clients: [{ client_id: 13, client: 'Origin' }]
+  });
+  const markup = renderToStaticMarkup(
+    <TransportRoute transport={transport} fromClient="2 Locations" toClient="Destination" onSelect={() => {}} />
+  );
+  assert.doesNotMatch(markup, /\(\+\d+\)/);
 });

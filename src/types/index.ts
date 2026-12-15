@@ -291,6 +291,11 @@ export interface TransportBankDetails {
   email?: string;
 }
 
+export interface TransportRouteClient {
+  id: string;
+  name?: string;
+}
+
 export interface Transport {
   id: string;
   bulkTransport?: boolean;
@@ -309,6 +314,8 @@ export interface Transport {
   fromClientName?: string;
   toClientId: string;
   toClientName?: string;
+  secondaryFromClients?: TransportRouteClient[];
+  secondaryToClients?: TransportRouteClient[];
   vehicleNumber: string;
   transportType?: TransportType;
   sortOrder?: number;

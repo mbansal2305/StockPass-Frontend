@@ -1,4 +1,4 @@
-import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportDirection, TransportItem, TransportRentType, TransportStatus, TransportType, Transporter } from '../types';
+import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportDirection, TransportItem, TransportRentType, TransportRouteClient, TransportStatus, TransportType, Transporter } from '../types';
 import { apiClient } from './client';
 import { transformBackendOrderToFrontend } from './orders';
 import { roundToTwoDecimals } from '../utils/numbers';
@@ -236,6 +236,17 @@ const toBooleanFlag = (value: boolean | string | undefined): boolean => {
   return Boolean(normalized && !['false', '0', 'no'].includes(normalized));
 };
 
+const normalizeSecondaryClients = (value: unknown): TransportRouteClient[] => {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) throw new Error('Invalid secondary transport clients');
+  return value.map((client: { client_id?: number | string; client?: string }) => {
+    if (client == null || client.client_id == null || !/^\d+$/.test(String(client.client_id))) {
+      throw new Error('Invalid secondary transport client ID');
+    }
+    return { id: String(client.client_id), name: client.client ?? undefined };
+  });
+};
+
 export function transformBackendTransport(raw: any, lookups: TransportLookups = {}): Transport {
   const orders = lookups.orders || [];
   const rawItems = Array.isArray(raw?.items) ? raw.items : [];
@@ -301,6 +312,8 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     fromClientName: relationName(raw?.from_client) ?? raw?.from_client_name ?? raw?.fromClientName ?? undefined,
     toClientId: relationId(raw?.to_client_id ?? raw?.toClientId ?? raw?.to_client, lookups.clients),
     toClientName: relationName(raw?.to_client) ?? raw?.to_client_name ?? raw?.toClientName ?? undefined,
+    secondaryFromClients: normalizeSecondaryClients(raw?.sec_from_clients),
+    secondaryToClients: normalizeSecondaryClients(raw?.sec_to_clients),
     vehicleNumber: String(raw?.vehicle_no ?? raw?.vehicle_number ?? raw?.vehicleNumber ?? ''),
     transportType: normalizeTransportType(raw?.transport_type ?? raw?.transportType),
     sortOrder: Number(raw?.sort_order ?? 0),
@@ -404,6 +417,20 @@ function toTransportFormData(
   if (transport.status !== undefined) appendValue(form, 'status', transport.status.toLowerCase());
   if (transport.rentType !== undefined) appendValue(form, 'rent_type', transport.rentType);
   if (transport.notes !== undefined) form.append('notes', transport.notes);
+  const secondaryFields: Array<[TransportRouteClient[] | undefined, string]> = [
+    [transport.secondaryFromClients, 'sec_from_clients'],
+    [transport.secondaryToClients, 'sec_to_clients']
+  ];
+  secondaryFields.forEach(([clients, field]) => {
+    if (clients === undefined) return;
+    const ids = clients.map(client => {
+      if (!/^\d+$/.test(client.id) || !Number.isSafeInteger(Number(client.id))) {
+        throw new Error(`Invalid secondary transport client ID: ${client.id}`);
+      }
+      return Number(client.id);
+    });
+    form.append(field, JSON.stringify(ids));
+  });
   if (transport.items !== undefined) {
     const items = transport.items.map(item => {
       const orderReference = String(item.orderId).trim();
