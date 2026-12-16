@@ -162,9 +162,6 @@ const BillHisaabPreview: React.FC<{
       if (!Number.isSafeInteger(selectedBillingFirmId) || selectedBillingFirmId <= 0) {
         throw new Error('Unable to save the PDF: invalid billing firm ID.');
       }
-      if (!form.billDate || !searchBillNumber.trim() || !form.partyName.trim() || !form.brokerName.trim()) {
-        throw new Error('Enter the bill date, party name, and broker name before saving the PDF.');
-      }
 
       const paper = paperRef.current.cloneNode(true);
       if (!(paper instanceof HTMLElement)) throw new Error('Unable to prepare the Bill Hisaab preview.');
