@@ -45,6 +45,7 @@ export type NavigationPage =
   | 'bulk-transport-detail'
   | 'wagon-assignment'
   | 'master-data'
+  | 'personal'
   | 'expenses'
   | 'bill-hisaab'
   | 'employees';
@@ -414,8 +415,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     options: NavigationOptions = {}
   ) => {
     // Role-based route guard
-    if (page === 'employees' && currentUser?.role !== 'OWNER') {
-      showToast('Only owners can manage employees', 'error');
+    if ((page === 'employees' || page === 'personal') && currentUser?.role !== 'OWNER') {
+      showToast(page === 'personal' ? 'Only owners can manage personal records' : 'Only owners can manage employees', 'error');
       return;
     }
     const proceed = () => commitNavigation({ page, params }, options.replace);

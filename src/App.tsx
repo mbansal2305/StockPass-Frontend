@@ -15,6 +15,7 @@ import { BulkTransportListScreen } from './components/transport/BulkTransportLis
 import { BulkTransportDetailScreen } from './components/transport/BulkTransportDetailScreen';
 import { WagonAssignmentScreen } from './components/transport/WagonAssignmentScreen';
 import { MasterDataScreen } from './components/master/MasterDataScreen';
+import { PersonalMasterScreen } from './components/personal/PersonalMasterScreen';
 import { EmployeeScreen } from './components/employees/EmployeeScreen';
 import { ExpenseBillScreen } from './components/expenses/ExpenseBillScreen';
 import { BillHisaabScreen } from './components/bill-hisaab/BillHisaabScreen';
@@ -41,6 +42,7 @@ const MainRouter: React.FC = () => {
       {currentPage === 'bulk-transport-detail' && <BulkTransportDetailScreen />}
       {currentPage === 'wagon-assignment' && <WagonAssignmentScreen />}
       {currentPage === 'master-data' && <MasterDataScreen />}
+      {currentPage === 'personal' && <PersonalMasterScreen />}
       {currentPage === 'expenses' && <ExpenseBillScreen />}
       {currentPage === 'bill-hisaab' && <BillHisaabScreen />}
       {currentPage === 'employees' && <EmployeeScreen />}

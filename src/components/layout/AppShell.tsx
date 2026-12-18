@@ -10,6 +10,7 @@ import {
   Calculator,
   Layers,
   Database,
+  Home,
   Users,
   Menu,
   X,
@@ -47,7 +48,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
     || currentPage === 'transport-payments'
     || currentPage === 'bulk-transport-list'
     || currentPage === 'wagon-assignment'
-    || currentPage === 'master-data';
+    || currentPage === 'master-data'
+    || currentPage === 'personal';
 
   const getPageTitle = () => {
     switch (currentPage) {
@@ -64,6 +66,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       case 'bulk-transport-detail': return 'Bulk Transport Details';
       case 'wagon-assignment': return 'Wagon Assignments';
       case 'master-data': return 'Master Data Repository';
+      case 'personal': return 'Personal Records';
       case 'expenses': return 'Expense Bills';
       case 'bill-hisaab': return 'Bill Hisaab';
       case 'employees': return 'Employee Management & Access Control';
@@ -100,6 +103,12 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         group: 'MANAGEMENT',
         items: [
           { id: 'employees' as NavigationPage, label: 'Employees', icon: Users }
+        ]
+      },
+      {
+        group: 'PERSONAL',
+        items: [
+          { id: 'personal' as NavigationPage, label: 'Master Data', icon: Home }
         ]
       }
     ] : [])
