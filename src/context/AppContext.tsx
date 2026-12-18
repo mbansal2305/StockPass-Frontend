@@ -46,6 +46,7 @@ export type NavigationPage =
   | 'wagon-assignment'
   | 'master-data'
   | 'personal'
+  | 'personal-rent'
   | 'expenses'
   | 'bill-hisaab'
   | 'employees';
@@ -415,8 +416,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     options: NavigationOptions = {}
   ) => {
     // Role-based route guard
-    if ((page === 'employees' || page === 'personal') && currentUser?.role !== 'OWNER') {
-      showToast(page === 'personal' ? 'Only owners can manage personal records' : 'Only owners can manage employees', 'error');
+    if ((page === 'employees' || page === 'personal' || page === 'personal-rent') && currentUser?.role !== 'OWNER') {
+      showToast(page !== 'employees' ? 'Only owners can manage personal records' : 'Only owners can manage employees', 'error');
       return;
     }
     const proceed = () => commitNavigation({ page, params }, options.replace);

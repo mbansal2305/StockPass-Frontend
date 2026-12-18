@@ -1,6 +1,11 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { formatDateInputValue, formatDateInputDraft, parseDateInputValue } from './dateInput';
+import { formatDateInputValue, formatDateInputDraft, localDateInputValue, parseDateInputValue } from './dateInput';
+
+test('formats today using the local calendar date', () => {
+  assert.equal(localDateInputValue(new Date(2026, 0, 1, 0, 30)), '2026-01-01');
+  assert.equal(localDateInputValue(new Date(2026, 11, 31, 23, 30)), '2026-12-31');
+});
 
 test('parses typed day-month-year dates into API format', () => {
   for (const input of ['29 02 2024', '29/02/2024', '29022024', '29 / 02 / 2024']) {

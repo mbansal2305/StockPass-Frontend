@@ -67,6 +67,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       case 'wagon-assignment': return 'Wagon Assignments';
       case 'master-data': return 'Master Data Repository';
       case 'personal': return 'Personal Records';
+      case 'personal-rent': return 'Personal Rent';
       case 'expenses': return 'Expense Bills';
       case 'bill-hisaab': return 'Bill Hisaab';
       case 'employees': return 'Employee Management & Access Control';
@@ -108,7 +109,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       {
         group: 'PERSONAL',
         items: [
-          { id: 'personal' as NavigationPage, label: 'Master Data', icon: Home }
+          { id: 'personal' as NavigationPage, label: 'Master Data', icon: Home },
+          { id: 'personal-rent' as NavigationPage, label: 'Rent', icon: Wallet }
         ]
       }
     ] : [])
