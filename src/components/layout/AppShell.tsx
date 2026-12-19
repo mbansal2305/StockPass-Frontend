@@ -6,6 +6,7 @@ import {
   ShoppingCart,
   Truck,
   Wallet,
+  Zap,
   ReceiptText,
   Calculator,
   Layers,
@@ -68,6 +69,7 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
       case 'master-data': return 'Master Data Repository';
       case 'personal': return 'Personal Records';
       case 'personal-rent': return 'Personal Rent';
+      case 'personal-electricity': return 'Personal Electricity';
       case 'expenses': return 'Expense Bills';
       case 'bill-hisaab': return 'Bill Hisaab';
       case 'employees': return 'Employee Management & Access Control';
@@ -110,7 +112,8 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         group: 'PERSONAL',
         items: [
           { id: 'personal' as NavigationPage, label: 'Master Data', icon: Home },
-          { id: 'personal-rent' as NavigationPage, label: 'Rent', icon: Wallet }
+          { id: 'personal-rent' as NavigationPage, label: 'Rent', icon: Wallet },
+          { id: 'personal-electricity' as NavigationPage, label: 'Electricity', icon: Zap }
         ]
       }
     ] : [])

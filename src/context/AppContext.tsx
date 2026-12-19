@@ -47,6 +47,7 @@ export type NavigationPage =
   | 'master-data'
   | 'personal'
   | 'personal-rent'
+  | 'personal-electricity'
   | 'expenses'
   | 'bill-hisaab'
   | 'employees';
@@ -416,7 +417,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     options: NavigationOptions = {}
   ) => {
     // Role-based route guard
-    if ((page === 'employees' || page === 'personal' || page === 'personal-rent') && currentUser?.role !== 'OWNER') {
+    if ((page === 'employees' || page === 'personal' || page === 'personal-rent' || page === 'personal-electricity') && currentUser?.role !== 'OWNER') {
       showToast(page !== 'employees' ? 'Only owners can manage personal records' : 'Only owners can manage employees', 'error');
       return;
     }

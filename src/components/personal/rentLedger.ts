@@ -46,11 +46,11 @@ function creationTime(value: string | null | undefined): { milliseconds: number;
   return { milliseconds, fraction: (match[1] ?? '').slice(3).replace(/0+$/, '') };
 }
 
-export function hasRentCreationTime(cell: RentCell): boolean {
+export function hasRentCreationTime(cell: { c_at?: string | null }): boolean {
   return creationTime(cell.c_at) !== null;
 }
 
-export function compareRentCreationTime(a: RentCell, b: RentCell): number {
+export function compareRentCreationTime(a: { c_at?: string | null }, b: { c_at?: string | null }): number {
   const first = creationTime(a.c_at);
   const second = creationTime(b.c_at);
   if (!first) return second ? 1 : 0;
