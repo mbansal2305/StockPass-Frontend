@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Loader2, Pencil, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Loader2, Pencil, Wallet, X } from 'lucide-react';
 import { personalRentApi, RentCell, RentMatrix, RentProperty } from '../../api/personalRent';
 import { useApp } from '../../context/AppContext';
 import { compareRentCreationTime, formatRentAmount, formatRentPaise, hasRentCreationTime, rentInputValue, rentPaise, rentStatus, rentTotal } from './rentLedger';
@@ -26,6 +26,55 @@ const inputClass = 'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm 
 const money = (value: string | null) => {
   if (value === null) return 'Not set';
   return formatRentAmount(value);
+};
+
+const RentPropertyFilter: React.FC<{
+  sectionName: string;
+  properties: RentProperty[];
+  value: string;
+  onChange: (value: string) => void;
+}> = ({ sectionName, properties, value, onChange }) => {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const selected = properties.find(property => String(property.id) === value)?.name ?? 'All properties';
+
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      if (!detailsRef.current?.contains(event.target as Node) && detailsRef.current) detailsRef.current.open = false;
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && detailsRef.current?.open) {
+        detailsRef.current.open = false;
+        detailsRef.current.querySelector('summary')?.focus();
+      }
+    };
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+    };
+  }, []);
+
+  const options = [{ id: 'all', name: 'All properties' }, ...properties.map(property => ({ id: String(property.id), name: property.name }))];
+  return <details ref={detailsRef} className="relative ml-auto w-32 shrink-0 sm:w-44">
+    <summary aria-label={`Property for ${sectionName}: ${selected}`} className="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 [&::-webkit-details-marker]:hidden">
+      <span className="min-w-0 flex-1 truncate">{selected}</span>
+      <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+    </summary>
+    <div role="group" aria-label={`Choose property for ${sectionName}`} className="absolute right-0 top-full z-30 mt-1 max-h-60 w-64 max-w-[calc(100vw-3.5rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+      {options.map(option => <button key={option.id} type="button" aria-pressed={value === option.id}
+        onClick={() => {
+          onChange(option.id);
+          if (detailsRef.current) {
+            detailsRef.current.open = false;
+            detailsRef.current.querySelector('summary')?.focus();
+          }
+        }}
+        className={`block min-h-10 w-full break-words px-3 py-2 text-left text-sm hover:bg-blue-50 ${value === option.id ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-800'}`}>
+        {option.name}
+      </button>)}
+    </div>
+  </details>;
 };
 
 export const PersonalRentScreen: React.FC = () => {
@@ -194,12 +243,6 @@ export const PersonalRentScreen: React.FC = () => {
   const historyHasMissingCreationTime = history.some(({ cell }) => !hasRentCreationTime(cell));
   const exactPaise = rentPaise(exactAmount);
 
-  const renderPropertyFilter = (sectionName: string) =>
-    <select aria-label={`Property for ${sectionName}`} value={propertyFilter} onChange={event => setPropertyFilter(event.target.value)} className="ml-auto max-w-56 rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600">
-      <option value="all">All properties</option>
-      {properties.map(property => <option key={property.id} value={property.id}>{property.name}</option>)}
-    </select>;
-
   const renderCell = (property: RentProperty, month: RentMatrix['months'][number], mobile = false) => {
     const cell = month.rents.find(item => item.property_id === property.id);
     if (!cell) return <span className="block p-2 text-center text-[10px] text-rose-700">{mobile && <span className="mb-1 block font-semibold">{month.month_name.slice(0, 3)}</span>}Unavailable</span>;
@@ -251,23 +294,27 @@ export const PersonalRentScreen: React.FC = () => {
             : <>
               <div className="grid min-w-0 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_16rem]">
                 <div className={`${section === 'matrix' || section === 'history' ? 'flex' : 'hidden'} min-w-0 flex-col gap-5 xl:flex`}>
-                <section className={`${section === 'matrix' ? 'block' : 'hidden'} min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs xl:block`}>
+                <section className={`${section === 'matrix' ? 'block' : 'hidden'} min-w-0 rounded-xl border border-slate-200 bg-white shadow-2xs xl:block`}>
                   <div className="border-b border-slate-100 p-4">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div><h2 className="text-sm font-bold text-slate-900">Rent matrix · {year}</h2>
-                        <p className="mt-1 text-xs text-slate-500">Select a month to record or edit rent.</p></div>
-                      {renderPropertyFilter('rent matrix')}
+                    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                      <div>
+                        <h2 className="text-sm font-bold text-slate-900">Rent matrix · {year}</h2>
+                        <p className="mt-1 text-xs text-slate-500">Select a month to record or edit rent.</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {visibleProperties.length > 0 && <button type="button" onClick={toggleAllProperties}
+                          className="min-h-10 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:hidden">
+                          {hasCollapsedProperties ? 'Expand all' : 'Collapse all'}
+                        </button>}
+                        <RentPropertyFilter sectionName="rent matrix" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
+                      </div>
                     </div>
                     {/* {visibleProperties.length > 0 && <p className="mt-1 text-xs font-medium text-slate-600">Displayed properties: {recordedTotal === null ? 'Total unavailable' : formatRentPaise(recordedTotal)} · {recordedCount} recorded months</p>} */}
-                    <div className="mt-3 flex flex-wrap gap-3 text-[11px] font-medium text-slate-600">
+                    <div className="flex flex-wrap gap-3 text-[11px] font-medium text-slate-600">
                       {/* <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-emerald-200" />Meets expected</span>
                       <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-amber-200" />Below expected</span>
                       <span><span className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-blue-200" />No comparable snapshot</span> */}
                     </div>
-                    {visibleProperties.length > 0 && <button type="button" onClick={toggleAllProperties}
-                      className="mt-3 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:hidden">
-                      {hasCollapsedProperties ? 'Expand all' : 'Collapse all'}
-                    </button>}
                   </div>
                   {visibleProperties.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">No rent data for the selected property in this year.</p> : <>
                     <div className="hidden lg:block">
@@ -302,13 +349,13 @@ export const PersonalRentScreen: React.FC = () => {
                     </div>
                   </>}
                 </section>
-              <section className={`${section === 'history' ? 'block' : 'hidden'} overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs xl:block`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
-                  <div><h2 className="text-sm font-bold text-slate-900">Receipt history · {year}</h2></div>
-                  <div className="ml-auto flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{history.length} entries</span>
-                    {renderPropertyFilter('receipt history')}
+              <section className={`${section === 'history' ? 'block' : 'hidden'} rounded-xl border border-slate-200 bg-white shadow-2xs xl:block`}>
+                <div className="border-b border-slate-100 p-4">
+                  <div className="flex items-center gap-2">
+                    <h2 className="min-w-0 flex-1 text-sm font-bold text-slate-900">Receipt history · {year}</h2>
+                    <RentPropertyFilter sectionName="receipt history" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
                   </div>
+                  <span className="mt-2 inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{history.length} entries</span>
                 </div>
                 {historyHasMissingCreationTime && <p role="status" className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800">Some entries have no valid creation timestamp and are shown last. The API must provide c_at as a timestamp with a timezone.</p>}
                 {history.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">No recorded rent for this selection.</p>
