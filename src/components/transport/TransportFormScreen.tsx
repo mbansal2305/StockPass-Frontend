@@ -361,6 +361,7 @@ export const TransportFormScreen: React.FC = () => {
       const terminalStatus = getTransportTypeStatus(transportType);
       const status = existingTransport.status === 'DRAFT'
         || existingTransport.status === 'PENDING'
+        || existingTransport.status === 'REJECTED'
         || existingTransport.status === terminalStatus
         ? existingTransport.status
         : 'PENDING';

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Loader2, X, Zap } from 'lucide-react';
 import { personalElectricityApi, ElectricityBill, ElectricityDashboard, ElectricityMatrix, ElectricityProperty } from '../../api/personalElectricity';
 import type { RentGrandSummary } from '../../api/personalRent';
@@ -7,6 +7,8 @@ import { formatDate } from '../../utils/formatters';
 import { formatDateInputValue, localDateInputValue, parseDateInputValue } from '../../utils/dateInput';
 import { DateInput } from '../common/DateInput';
 import { compareRentCreationTime, formatRentAmount, formatRentPaise, hasRentCreationTime, rentPaise } from './rentLedger';
+import { PropertyFilter } from './PropertyFilter';
+import { scrollCurrentMonthRows } from './scrollCurrentMonth';
 
 type Dialog = { property: ElectricityProperty; month: number; monthName: string; cell: ElectricityBill };
 type Section = 'matrix' | 'history' | 'summary';
@@ -83,6 +85,7 @@ export const PersonalElectricityScreen: React.FC = () => {
   const [section, setSection] = useState<Section>('matrix');
   const [matrix, setMatrix] = useState<ElectricityMatrix | null>(null);
   const [propertyFilter, setPropertyFilter] = useState('all');
+  const [collapsedProperties, setCollapsedProperties] = useState<Set<number>>(() => new Set());
   const [revision, setRevision] = useState(0);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -90,6 +93,8 @@ export const PersonalElectricityScreen: React.FC = () => {
   const [amount, setAmount] = useState('');
   const [receivedDate, setReceivedDate] = useState('');
   const [saving, setSaving] = useState(false);
+  const mobileMatrixRef = useRef<HTMLDivElement>(null);
+  const initializedMonthRows = useRef(new WeakSet<HTMLElement>());
 
   useEffect(() => {
     if (currentUser?.role !== 'OWNER') return;
@@ -107,6 +112,17 @@ export const PersonalElectricityScreen: React.FC = () => {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [year, revision, currentUser?.role]);
+
+  const scrollToCurrentMonth = () => scrollCurrentMonthRows(mobileMatrixRef.current, '[data-electricity-months]', initializedMonthRows.current);
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(scrollToCurrentMonth);
+    window.addEventListener('resize', scrollToCurrentMonth);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', scrollToCurrentMonth);
+    };
+  }, [matrix, loading, propertyFilter, section, collapsedProperties]);
 
   if (currentUser?.role !== 'OWNER') return <div className="rounded-xl border border-amber-200 bg-amber-50 p-8 text-sm text-amber-800">Only owners can access personal records.</div>;
 
@@ -148,13 +164,21 @@ export const PersonalElectricityScreen: React.FC = () => {
   const properties = matrix?.properties ?? [];
   const months = [...(matrix?.months ?? [])].sort((a, b) => a.month - b.month);
   const visibleProperties = properties.filter(property => propertyFilter === 'all' || String(property.id) === propertyFilter);
+  const hasCollapsedProperties = visibleProperties.some(property => collapsedProperties.has(property.id));
+  const toggleAllProperties = () => {
+    setCollapsedProperties(current => {
+      const next = new Set(current);
+      visibleProperties.forEach(property => {
+        if (hasCollapsedProperties) next.delete(property.id);
+        else next.add(property.id);
+      });
+      return next;
+    });
+  };
   const history = months.flatMap(month => visibleProperties.flatMap(property => {
     const cell = month.electricity_bills.find(item => item.property_id === property.id);
     return cell && cell.id !== null ? [{ property, month, cell }] : [];
   })).sort((a, b) => compareRentCreationTime(a.cell, b.cell));
-  const filter = <select aria-label="Filter by property" value={propertyFilter} onChange={event => setPropertyFilter(event.target.value)} className="max-w-48 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900">
-    <option value="all">All properties</option>{properties.map(property => <option key={property.id} value={property.id}>{property.name}</option>)}
-  </select>;
   const renderCell = (property: ElectricityProperty, month: ElectricityMatrix['months'][number], mobile = false) => {
     const cell = month.electricity_bills.find(item => item.property_id === property.id);
     if (!cell) return <span className="text-xs text-red-700">Unavailable</span>;
@@ -198,18 +222,41 @@ export const PersonalElectricityScreen: React.FC = () => {
           : properties.length === 0 ? <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">No electricity properties found. Mark a property for electricity in Personal Master Data to get started.</div>
             : <>
               <section className={`${section === 'matrix' ? 'block' : 'hidden'} min-w-0 rounded-xl border border-slate-200 bg-white shadow-2xs xl:block`}>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4"><div><h2 className="text-sm font-bold text-slate-900">Bill matrix · {year}</h2><p className="mt-1 text-xs text-slate-500">Select a month to record or edit a bill.</p></div>{filter}</div>
+                <div className="border-b border-slate-100 p-4">
+                  <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                    <div><h2 className="text-sm font-bold text-slate-900">Bill matrix · {year}</h2><p className="mt-1 text-xs text-slate-500">Select a month to record or edit a bill.</p></div>
+                    <div className="flex items-center gap-2">
+                      {visibleProperties.length > 0 && <button type="button" onClick={toggleAllProperties}
+                        className="min-h-10 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:hidden">
+                        {hasCollapsedProperties ? 'Expand all' : 'Collapse all'}
+                      </button>}
+                      <PropertyFilter sectionName="bill matrix" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
+                    </div>
+                  </div>
+                </div>
                 <div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[60rem] table-fixed text-left">
                   <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><tr><th scope="col" className="w-[16%] px-2 py-3">Property</th>{months.map(month => <th scope="col" key={month.month} title={month.month_name} className="px-0.5 py-3 text-center">{month.month_name.slice(0, 3)}</th>)}<th scope="col" className="w-[12%] px-2 py-3 text-right">Total</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">{visibleProperties.map(property => <tr key={property.id}><th scope="row" className="break-words px-2 py-3 text-xs font-semibold text-slate-800">{property.name}</th>{months.map(month => <td key={month.month} className="border-l border-slate-100 p-0.5">{renderCell(property, month)}</td>)}<td className="break-all border-l border-slate-100 px-2 py-3 text-right text-xs font-semibold text-slate-800">{totalFor(property)}</td></tr>)}</tbody>
                 </table></div>
-                <div className="divide-y divide-slate-100 lg:hidden">{visibleProperties.map(property => <details key={property.id} open className="group min-w-0 p-3">
-                  <summary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-bold text-slate-800"><span className="break-words">{property.name}</span><span className="text-right text-xs">Year total: {totalFor(property)}</span></summary>
-                  <div role="group" aria-label={`${property.name} monthly bills, scroll horizontally`} tabIndex={0} className="mt-3 flex gap-2 overflow-x-auto pb-2">{months.map(month => <div key={month.month} className="w-28 shrink-0 rounded-lg border border-slate-100">{renderCell(property, month, true)}</div>)}</div>
+                <div ref={mobileMatrixRef} className="divide-y divide-slate-100 lg:hidden">{visibleProperties.map(property => <details key={property.id} open={!collapsedProperties.has(property.id)} className="group min-w-0 p-3 sm:p-4">
+                  <summary onClick={event => {
+                    event.preventDefault();
+                    setCollapsedProperties(current => {
+                      const next = new Set(current);
+                      if (next.has(property.id)) next.delete(property.id);
+                      else next.add(property.id);
+                      return next;
+                    });
+                  }} className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+                    <ChevronRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90" aria-hidden="true" />
+                    <h3 className="min-w-0 flex-1 break-words text-sm font-bold text-slate-800">{property.name}</h3>
+                    <div className="text-right text-[10px] text-slate-500">Year total<div className="mt-0.5 break-all text-xs font-semibold text-slate-800">{totalFor(property)}</div></div>
+                  </summary>
+                  <div data-electricity-months role="group" aria-label={`${property.name} monthly bills, scroll horizontally`} tabIndex={0} className="mt-3 flex min-w-0 gap-2 overflow-x-auto pb-2">{months.map(month => <div key={month.month} data-current-month={month.month === new Date().getMonth() + 1 ? '' : undefined} className="w-28 shrink-0 rounded-lg border border-slate-100">{renderCell(property, month, true)}</div>)}</div>
                 </details>)}</div>
               </section>
               <section className={`${section === 'history' ? 'block' : 'hidden'} min-w-0 rounded-xl border border-slate-200 bg-white shadow-2xs xl:block`}>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4"><div><h2 className="text-sm font-bold text-slate-900">Bill history · {year}</h2><span className="mt-2 inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{history.length} entries</span></div>{filter}</div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4"><div><h2 className="text-sm font-bold text-slate-900">Bill history · {year}</h2><span className="mt-2 inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs text-slate-600">{history.length} entries</span></div><PropertyFilter sectionName="bill history" properties={properties} value={propertyFilter} onChange={setPropertyFilter} /></div>
                 {history.some(({ cell }) => !hasRentCreationTime(cell)) && <p role="status" className="border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800">Some entries have no valid creation timestamp and are shown last.</p>}
                 {history.length === 0 ? <p className="p-6 text-center text-sm text-slate-500">No recorded bills for this selection.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[30rem] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr><th scope="col" className="px-4 py-3">Property</th><th scope="col" className="px-4 py-3">Bill month</th><th scope="col" className="px-4 py-3">Amount</th><th scope="col" className="px-4 py-3">Date received</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">{history.map(({ property, month, cell }) => <tr key={`${property.id}-${month.month}`}><td className="px-4 py-3 font-semibold text-slate-800">{property.name}</td><td className="px-4 py-3 text-slate-600">{month.month_name} {year}</td><td className="px-4 py-3 font-semibold text-slate-800">{money(cell.electricity_amount)}</td><td className="px-4 py-3 text-slate-600">{cell.rcvd_date ? formatDate(cell.rcvd_date) : 'Not provided'}</td></tr>)}</tbody></table></div>}

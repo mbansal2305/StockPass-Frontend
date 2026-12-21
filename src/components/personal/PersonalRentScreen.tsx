@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Loader2, Pencil, Wallet, X } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, Loader2, Pencil, Wallet, X } from 'lucide-react';
 import { personalRentApi, RentCell, RentMatrix, RentProperty } from '../../api/personalRent';
 import { useApp } from '../../context/AppContext';
 import { compareRentCreationTime, formatRentAmount, formatRentPaise, hasRentCreationTime, rentInputValue, rentPaise, rentStatus, rentTotal } from './rentLedger';
@@ -8,6 +8,8 @@ import { formatDateInputValue, localDateInputValue, parseDateInputValue } from '
 import { DateInput } from '../common/DateInput';
 import { ConfirmationModal } from '../common/ConfirmationModal';
 import { RentDashboardCards, RentGrandSummarySection } from './RentOverview';
+import { PropertyFilter } from './PropertyFilter';
+import { scrollCurrentMonthRows } from './scrollCurrentMonth';
 
 type RentDialog =
   | { type: 'rent'; property: RentProperty; month: number; monthName: string; cell: RentCell }
@@ -26,55 +28,6 @@ const inputClass = 'w-full rounded-lg border border-slate-200 px-3 py-2 text-sm 
 const money = (value: string | null) => {
   if (value === null) return 'Not set';
   return formatRentAmount(value);
-};
-
-const RentPropertyFilter: React.FC<{
-  sectionName: string;
-  properties: RentProperty[];
-  value: string;
-  onChange: (value: string) => void;
-}> = ({ sectionName, properties, value, onChange }) => {
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const selected = properties.find(property => String(property.id) === value)?.name ?? 'All properties';
-
-  useEffect(() => {
-    const dismiss = (event: PointerEvent) => {
-      if (!detailsRef.current?.contains(event.target as Node) && detailsRef.current) detailsRef.current.open = false;
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && detailsRef.current?.open) {
-        detailsRef.current.open = false;
-        detailsRef.current.querySelector('summary')?.focus();
-      }
-    };
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('keydown', escape);
-    };
-  }, []);
-
-  const options = [{ id: 'all', name: 'All properties' }, ...properties.map(property => ({ id: String(property.id), name: property.name }))];
-  return <details ref={detailsRef} className="relative ml-auto w-32 shrink-0 sm:w-44">
-    <summary aria-label={`Property for ${sectionName}: ${selected}`} className="flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600 [&::-webkit-details-marker]:hidden">
-      <span className="min-w-0 flex-1 truncate">{selected}</span>
-      <ChevronDown className="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
-    </summary>
-    <div role="group" aria-label={`Choose property for ${sectionName}`} className="absolute right-0 top-full z-30 mt-1 max-h-60 w-64 max-w-[calc(100vw-3.5rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-      {options.map(option => <button key={option.id} type="button" aria-pressed={value === option.id}
-        onClick={() => {
-          onChange(option.id);
-          if (detailsRef.current) {
-            detailsRef.current.open = false;
-            detailsRef.current.querySelector('summary')?.focus();
-          }
-        }}
-        className={`block min-h-10 w-full break-words px-3 py-2 text-left text-sm hover:bg-blue-50 ${value === option.id ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-800'}`}>
-        {option.name}
-      </button>)}
-    </div>
-  </details>;
 };
 
 export const PersonalRentScreen: React.FC = () => {
@@ -125,16 +78,7 @@ export const PersonalRentScreen: React.FC = () => {
   }, [pendingExpected]);
 
   useEffect(() => {
-    const scrollToCurrentMonth = () => {
-      mobileMatrixRef.current?.querySelectorAll<HTMLElement>('[data-rent-months]').forEach(row => {
-        if (initializedMonthRows.current.has(row) || row.clientWidth === 0) return;
-        const month = row.querySelector<HTMLElement>('[data-current-month]');
-        if (!month) return;
-        row.scrollLeft += month.getBoundingClientRect().left - row.getBoundingClientRect().left
-          - (row.clientWidth - month.offsetWidth) / 2;
-        initializedMonthRows.current.add(row);
-      });
-    };
+    const scrollToCurrentMonth = () => scrollCurrentMonthRows(mobileMatrixRef.current, '[data-rent-months]', initializedMonthRows.current);
     const frame = requestAnimationFrame(scrollToCurrentMonth);
     window.addEventListener('resize', scrollToCurrentMonth);
     return () => {
@@ -306,7 +250,7 @@ export const PersonalRentScreen: React.FC = () => {
                           className="min-h-10 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 lg:hidden">
                           {hasCollapsedProperties ? 'Expand all' : 'Collapse all'}
                         </button>}
-                        <RentPropertyFilter sectionName="rent matrix" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
+                        <PropertyFilter sectionName="rent matrix" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
                       </div>
                     </div>
                     {/* {visibleProperties.length > 0 && <p className="mt-1 text-xs font-medium text-slate-600">Displayed properties: {recordedTotal === null ? 'Total unavailable' : formatRentPaise(recordedTotal)} · {recordedCount} recorded months</p>} */}
@@ -353,7 +297,7 @@ export const PersonalRentScreen: React.FC = () => {
                 <div className="border-b border-slate-100 p-4">
                   <div className="flex items-center gap-2">
                     <h2 className="min-w-0 flex-1 text-sm font-bold text-slate-900">Receipt history · {year}</h2>
-                    <RentPropertyFilter sectionName="receipt history" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
+                    <PropertyFilter sectionName="receipt history" properties={properties} value={propertyFilter} onChange={setPropertyFilter} />
                   </div>
                   <span className="mt-2 inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">{history.length} entries</span>
                 </div>
