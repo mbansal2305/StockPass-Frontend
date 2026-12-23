@@ -302,6 +302,7 @@ export interface TransportBankDetails {
 export interface TransportRouteClient {
   id: string;
   name?: string;
+  grossWeight?: number;
 }
 
 export interface Transport {
@@ -320,8 +321,10 @@ export interface Transport {
   commodityType?: string;
   fromClientId: string;
   fromClientName?: string;
+  fromClientGrossWeight?: number;
   toClientId: string;
   toClientName?: string;
+  toClientGrossWeight?: number;
   secondaryFromClients?: TransportRouteClient[];
   secondaryToClients?: TransportRouteClient[];
   vehicleNumber: string;

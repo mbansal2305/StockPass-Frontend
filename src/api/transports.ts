@@ -240,11 +240,15 @@ const toBooleanFlag = (value: boolean | string | undefined): boolean => {
 const normalizeSecondaryClients = (value: unknown): TransportRouteClient[] => {
   if (value === undefined || value === null) return [];
   if (!Array.isArray(value)) throw new Error('Invalid secondary transport clients');
-  return value.map((client: { client_id?: number | string; client?: string }) => {
+  return value.map((client: { client_id?: number | string; client?: string; gross_wt?: number | string | null }) => {
     if (client == null || client.client_id == null || !/^\d+$/.test(String(client.client_id))) {
       throw new Error('Invalid secondary transport client ID');
     }
-    return { id: String(client.client_id), name: client.client ?? undefined };
+    return {
+      id: String(client.client_id),
+      name: client.client ?? undefined,
+      ...(client.gross_wt != null ? { grossWeight: Number(client.gross_wt) } : {})
+    };
   });
 };
 
@@ -311,8 +315,10 @@ export function transformBackendTransport(raw: any, lookups: TransportLookups = 
     commodityType: raw?.commodity_type ?? raw?.commodityType ?? undefined,
     fromClientId: relationId(raw?.from_client_id ?? raw?.fromClientId ?? raw?.from_client, lookups.clients),
     fromClientName: relationName(raw?.from_client) ?? raw?.from_client_name ?? raw?.fromClientName ?? undefined,
+    fromClientGrossWeight: raw?.from_client_gross_wt == null ? undefined : Number(raw.from_client_gross_wt),
     toClientId: relationId(raw?.to_client_id ?? raw?.toClientId ?? raw?.to_client, lookups.clients),
     toClientName: relationName(raw?.to_client) ?? raw?.to_client_name ?? raw?.toClientName ?? undefined,
+    toClientGrossWeight: raw?.to_client_gross_wt == null ? undefined : Number(raw.to_client_gross_wt),
     secondaryFromClients: normalizeSecondaryClients(raw?.sec_from_clients),
     secondaryToClients: normalizeSecondaryClients(raw?.sec_to_clients),
     vehicleNumber: String(raw?.vehicle_no ?? raw?.vehicle_number ?? raw?.vehicleNumber ?? ''),
@@ -380,6 +386,8 @@ function toTransportFormData(
     ['billNumber', 'bill_no'],
     ['direction', 'direction'],
     ['grossWeight', 'gross_wt'],
+    ['fromClientGrossWeight', 'from_client_gross_wt'],
+    ['toClientGrossWeight', 'to_client_gross_wt'],
     ['bagNumbers', 'bag_nos'],
     ['bagWeight', 'bag_wt'],
     ['vehicleNumber', 'vehicle_no'],
@@ -424,13 +432,16 @@ function toTransportFormData(
   ];
   secondaryFields.forEach(([clients, field]) => {
     if (clients === undefined) return;
-    const ids = clients.map(client => {
+    const entries = clients.map(client => {
       if (!/^\d+$/.test(client.id) || !Number.isSafeInteger(Number(client.id))) {
         throw new Error(`Invalid secondary transport client ID: ${client.id}`);
       }
-      return Number(client.id);
+      return {
+        client_id: Number(client.id),
+        ...(client.grossWeight !== undefined ? { gross_wt: roundToTwoDecimals(client.grossWeight) } : {})
+      };
     });
-    form.append(field, JSON.stringify(ids));
+    form.append(field, JSON.stringify(entries));
   });
   if (transport.items !== undefined) {
     const items = transport.items.map(item => {

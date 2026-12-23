@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { QuantityUnit, Transport, TransportDirection, TransportRentType, TransportStatus, TransportType, TransportItem } from '../../types';
+import { QuantityUnit, Transport, TransportDirection, TransportRentType, TransportStatus, TransportType, TransportItem, TransportRouteClient } from '../../types';
 import { masterApi, TransportClientOption, transportsApi } from '../../api';
 import {
   ArrowLeft,
@@ -65,15 +65,15 @@ const sameId = (left: string, right: string): boolean => {
 
 export const SecondaryLocations: React.FC<{
   kind: 'origin' | 'destination';
-  values: string[];
+  values: TransportRouteClient[];
   options: TransportClientOption[];
   error?: string;
-  onChange: (values: string[]) => void;
+  onChange: (values: TransportRouteClient[]) => void;
 }> = ({ kind, values, options, error, onChange }) => {
   let shouldFocusNewLocation = false;
 
   return <>
-    {values.map((clientId, index) => (
+    {values.map((client, index) => (
       <div key={index} className="mt-3">
         <label htmlFor={`transport-secondary-${kind}-${index}`} className="block text-xs font-medium text-slate-700 mb-1">
           Secondary {kind === 'origin' ? 'Origin' : 'Destination'} {index + 1}
@@ -82,8 +82,10 @@ export const SecondaryLocations: React.FC<{
           <div className="min-w-0 flex-1">
             <SearchableSelect
               id={`transport-secondary-${kind}-${index}`}
-              value={clientId}
-              onChange={value => onChange(values.map((id, i) => i === index ? value : id))}
+              value={client.id}
+              onChange={value => onChange(values.map((entry, i) =>
+                i === index && !sameId(entry.id, value) ? { id: value, grossWeight: 0 } : entry
+              ))}
               placeholder={`Select or search secondary ${kind}`}
               highlightFirstMatch
               selectOnTab
@@ -108,7 +110,7 @@ export const SecondaryLocations: React.FC<{
         if (event.key === 'Enter' && !event.repeat) shouldFocusNewLocation = true;
       }}
       onClick={() => {
-        onChange([...values, '']);
+        onChange([...values, { id: '', grossWeight: 0 }]);
         if (shouldFocusNewLocation) {
           window.requestAnimationFrame(() => {
             const newLocationInput = document.getElementById(`transport-secondary-${kind}-${values.length}`);
@@ -122,6 +124,69 @@ export const SecondaryLocations: React.FC<{
       <Plus className="w-3.5 h-3.5" /> Add secondary {kind}
     </button>
   </>
+};
+
+export const isRouteWeightSplitValid = (grossWeight: number, mainWeight: number, clients: TransportRouteClient[]): boolean => {
+  const weights = [mainWeight, ...clients.map(client => client.grossWeight ?? 0)];
+  return weights.every(weight => Number.isFinite(weight) && weight >= 0)
+    && weights.reduce((sum, weight) => sum + Math.round(weight * 100), 0) === Math.round(grossWeight * 100);
+};
+
+export const getRouteWeightPayload = (grossWeight: number, mainWeight: number, clients: TransportRouteClient[]) => ({
+  mainWeight: clients.length ? mainWeight : grossWeight,
+  clients: clients.map(client => ({ id: client.id, grossWeight: client.grossWeight ?? 0 }))
+});
+
+export const RouteWeightSplit: React.FC<{
+  kind: 'origin' | 'destination';
+  mainName: string;
+  mainWeight: number;
+  clients: TransportRouteClient[];
+  options: TransportClientOption[];
+  unit: QuantityUnit;
+  grossWeight: number;
+  error?: string;
+  onMainChange: (weight: number) => void;
+  onClientsChange: (clients: TransportRouteClient[]) => void;
+}> = ({ kind, mainName, mainWeight, clients, options, unit, grossWeight, error, onMainChange, onClientsChange }) => {
+  const selectedClients = clients.map((client, index) => ({ client, index })).filter(({ client }) => client.id);
+  if (!selectedClients.length) return null;
+  const title = kind === 'origin' ? 'Origin' : 'Destination';
+  const total = mainWeight + selectedClients.reduce((sum, { client }) => sum + (client.grossWeight ?? 0), 0);
+  const reconciled = isRouteWeightSplitValid(grossWeight, mainWeight, clients);
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+      <h3 className="text-xs font-bold text-slate-800">{title} Weight Split ({getWeightUnitLabel(unit)})</h3>
+      <div>
+        <label htmlFor={`transport-${kind}-main-weight`} className="block text-xs text-slate-700 mb-1">Main {kind}: {mainName}</label>
+        <DecimalInput id={`transport-${kind}-main-weight`} value={mainWeight} onChange={onMainChange} className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 tabular-nums" />
+      </div>
+      {selectedClients.map(({ client, index }) => (
+        <div key={index}>
+          <label htmlFor={`transport-${kind}-secondary-weight-${index}`} className="block text-xs text-slate-700 mb-1">
+            Secondary {kind} {index + 1}: {options.find(option => sameId(option.id, client.id))?.name || client.name || client.id}
+          </label>
+          <DecimalInput
+            id={`transport-${kind}-secondary-weight-${index}`}
+            value={client.grossWeight ?? 0}
+            onChange={grossWeight => onClientsChange(clients.map((entry, i) => i === index ? { ...entry, grossWeight } : entry))}
+            className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 tabular-nums"
+          />
+        </div>
+      ))}
+      <div className="flex flex-wrap justify-between gap-2 border-t border-slate-200 pt-2 text-xs">
+        <span className={reconciled ? 'text-emerald-700' : 'text-amber-700'}>
+          {title} vs gross: <strong>{formatQuantityWithUnit(total, unit)} / {formatQuantityWithUnit(grossWeight, unit)}</strong>
+        </span>
+        {reconciled ? (
+          <span className="text-emerald-700 font-semibold inline-flex items-center gap-1"><CheckCircle2 className="w-3.5 h-3.5" /> Reconciled</span>
+        ) : (
+          <span className="text-amber-700 font-semibold">Not reconciled</span>
+        )}
+      </div>
+      {error && <p role="alert" className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
 };
 
 export const TransportFormScreen: React.FC = () => {
@@ -164,8 +229,10 @@ export const TransportFormScreen: React.FC = () => {
     commodityId: prefillCommodityId || '',
     fromClientId: prefillFromClientId || '',
     toClientId: prefillToClientId || '',
-    secondaryFromClientIds: [] as string[],
-    secondaryToClientIds: [] as string[],
+    secondaryFromClients: [] as TransportRouteClient[],
+    secondaryToClients: [] as TransportRouteClient[],
+    fromClientGrossWeight: 0,
+    toClientGrossWeight: 0,
     vehicleNumber: '',
     transportType: 'Normal' as TransportType,
     transporterId: '',
@@ -374,8 +441,10 @@ export const TransportFormScreen: React.FC = () => {
         commodityId: existingTransport.commodityId,
         fromClientId: existingTransport.fromClientId,
         toClientId: existingTransport.toClientId,
-        secondaryFromClientIds: (existingTransport.secondaryFromClients || []).map(client => client.id),
-        secondaryToClientIds: (existingTransport.secondaryToClients || []).map(client => client.id),
+        secondaryFromClients: existingTransport.secondaryFromClients || [],
+        secondaryToClients: existingTransport.secondaryToClients || [],
+        fromClientGrossWeight: existingTransport.fromClientGrossWeight ?? 0,
+        toClientGrossWeight: existingTransport.toClientGrossWeight ?? 0,
         vehicleNumber: existingTransport.vehicleNumber,
         transportType,
         transporterId: existingTransport.transporterId || '',
@@ -752,11 +821,17 @@ export const TransportFormScreen: React.FC = () => {
     if (formData.fromClientId === formData.toClientId) {
       newErrors.toClientId = 'Origin and destination cannot be the same';
     }
-    if (formData.secondaryFromClientIds.length > 4) newErrors.secondaryFromClientIds = 'At most 4 secondary origins are allowed';
-    else if (formData.secondaryFromClientIds.some(id => !id)) newErrors.secondaryFromClientIds = 'Select or remove each secondary origin';
-    if (formData.secondaryToClientIds.length > 4) newErrors.secondaryToClientIds = 'At most 4 secondary destinations are allowed';
-    else if (formData.secondaryToClientIds.some(id => !id)) newErrors.secondaryToClientIds = 'Select or remove each secondary destination';
+    if (formData.secondaryFromClients.length > 4) newErrors.secondaryFromClients = 'At most 4 secondary origins are allowed';
+    else if (formData.secondaryFromClients.some(client => !client.id)) newErrors.secondaryFromClients = 'Select or remove each secondary origin';
+    if (formData.secondaryToClients.length > 4) newErrors.secondaryToClients = 'At most 4 secondary destinations are allowed';
+    else if (formData.secondaryToClients.some(client => !client.id)) newErrors.secondaryToClients = 'Select or remove each secondary destination';
     if (formData.grossWeight <= 0) newErrors.grossWeight = 'Gross weight must be greater than zero';
+    if (formData.secondaryFromClients.some(client => client.id) && !isRouteWeightSplitValid(formData.grossWeight, formData.fromClientGrossWeight, formData.secondaryFromClients)) {
+      newErrors.fromWeightSplit = 'Origin weights must total the gross loading weight';
+    }
+    if (formData.secondaryToClients.some(client => client.id) && !isRouteWeightSplitValid(formData.grossWeight, formData.toClientGrossWeight, formData.secondaryToClients)) {
+      newErrors.toWeightSplit = 'Destination weights must total the gross loading weight';
+    }
     if (formData.rent < 0) newErrors.rent = 'Freight rent cannot be negative';
 
     if (items.length === 0 && !formData.orderless) {
@@ -816,6 +891,8 @@ export const TransportFormScreen: React.FC = () => {
 
     let saveCompleted = false;
     try {
+      const originWeights = getRouteWeightPayload(formData.grossWeight, formData.fromClientGrossWeight, formData.secondaryFromClients);
+      const destinationWeights = getRouteWeightPayload(formData.grossWeight, formData.toClientGrossWeight, formData.secondaryToClients);
       const transportData = {
         id: existingTransport?.id,
         billNumber: formData.billNumber.trim(),
@@ -825,8 +902,10 @@ export const TransportFormScreen: React.FC = () => {
         commodityId: formData.commodityId,
         fromClientId: formData.fromClientId,
         toClientId: formData.toClientId,
-        secondaryFromClients: formData.secondaryFromClientIds.map(id => ({ id })),
-        secondaryToClients: formData.secondaryToClientIds.map(id => ({ id })),
+        fromClientGrossWeight: originWeights.mainWeight,
+        toClientGrossWeight: destinationWeights.mainWeight,
+        secondaryFromClients: originWeights.clients,
+        secondaryToClients: destinationWeights.clients,
         vehicleNumber: formData.vehicleNumber.trim().toUpperCase(),
         transportType: formData.transportType,
         transporterId: formData.transporterId || null,
@@ -1124,7 +1203,10 @@ export const TransportFormScreen: React.FC = () => {
               <SearchableSelect
                 id="transport-loading-origin"
                 value={formData.fromClientId}
-                onChange={(fromClientId) => setFormData({ ...formData, fromClientId })}
+                onChange={(fromClientId) => setFormData(previous => ({
+                  ...previous, fromClientId,
+                  fromClientGrossWeight: sameId(previous.fromClientId, fromClientId) ? previous.fromClientGrossWeight : 0
+                }))}
                 placeholder="Select or search loading origin"
                 highlightFirstMatch
                 selectOnTab
@@ -1136,10 +1218,10 @@ export const TransportFormScreen: React.FC = () => {
               />
               <SecondaryLocations
                 kind="origin"
-                values={formData.secondaryFromClientIds}
+                values={formData.secondaryFromClients}
                 options={locationOptions}
-                error={errors.secondaryFromClientIds}
-                onChange={secondaryFromClientIds => setFormData(previous => ({ ...previous, secondaryFromClientIds }))}
+                error={errors.secondaryFromClients}
+                onChange={secondaryFromClients => setFormData(previous => ({ ...previous, secondaryFromClients }))}
               />
             </div>
 
@@ -1148,7 +1230,10 @@ export const TransportFormScreen: React.FC = () => {
               <SearchableSelect
                 id="transport-unloading-destination"
                 value={formData.toClientId}
-                onChange={(toClientId) => setFormData({ ...formData, toClientId })}
+                onChange={(toClientId) => setFormData(previous => ({
+                  ...previous, toClientId,
+                  toClientGrossWeight: sameId(previous.toClientId, toClientId) ? previous.toClientGrossWeight : 0
+                }))}
                 placeholder="Select or search unloading destination"
                 highlightFirstMatch
                 selectOnTab
@@ -1163,10 +1248,10 @@ export const TransportFormScreen: React.FC = () => {
               )}
               <SecondaryLocations
                 kind="destination"
-                values={formData.secondaryToClientIds}
+                values={formData.secondaryToClients}
                 options={locationOptions}
-                error={errors.secondaryToClientIds}
-                onChange={secondaryToClientIds => setFormData(previous => ({ ...previous, secondaryToClientIds }))}
+                error={errors.secondaryToClients}
+                onChange={secondaryToClients => setFormData(previous => ({ ...previous, secondaryToClients }))}
               />
             </div>
           </div>
@@ -1251,6 +1336,33 @@ export const TransportFormScreen: React.FC = () => {
               />
             </div>
           </div>
+
+          {(formData.secondaryFromClients.some(client => client.id) || formData.secondaryToClients.some(client => client.id)) && <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <RouteWeightSplit
+              kind="origin"
+              mainName={locationOptions.find(location => sameId(location.id, formData.fromClientId))?.name || 'Selected origin'}
+              mainWeight={formData.fromClientGrossWeight}
+              clients={formData.secondaryFromClients}
+              options={locationOptions}
+              unit={formData.grossWeightUnit}
+              grossWeight={formData.grossWeight}
+              error={!isRouteWeightSplitValid(formData.grossWeight, formData.fromClientGrossWeight, formData.secondaryFromClients) ? errors.fromWeightSplit : undefined}
+              onMainChange={fromClientGrossWeight => setFormData(previous => ({ ...previous, fromClientGrossWeight }))}
+              onClientsChange={secondaryFromClients => setFormData(previous => ({ ...previous, secondaryFromClients }))}
+            />
+            <RouteWeightSplit
+              kind="destination"
+              mainName={locationOptions.find(location => sameId(location.id, formData.toClientId))?.name || 'Selected destination'}
+              mainWeight={formData.toClientGrossWeight}
+              clients={formData.secondaryToClients}
+              options={locationOptions}
+              unit={formData.grossWeightUnit}
+              grossWeight={formData.grossWeight}
+              error={!isRouteWeightSplitValid(formData.grossWeight, formData.toClientGrossWeight, formData.secondaryToClients) ? errors.toWeightSplit : undefined}
+              onMainChange={toClientGrossWeight => setFormData(previous => ({ ...previous, toClientGrossWeight }))}
+              onClientsChange={secondaryToClients => setFormData(previous => ({ ...previous, secondaryToClients }))}
+            />
+          </div>}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div>

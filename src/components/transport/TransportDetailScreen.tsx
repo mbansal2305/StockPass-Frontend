@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Transport, TransportStatus } from '../../types';
+import { QuantityUnit, Transport, TransportRouteClient, TransportStatus } from '../../types';
 import { transportsApi } from '../../api';
 import {
   ArrowLeft,
@@ -46,6 +46,42 @@ const formatShortUnitQuantity = (quantity: number, unit?: string): string =>
 const displayFlag = (value: boolean | string | undefined): string => {
   if (typeof value === 'boolean') return value ? 'Available' : 'No';
   return value || 'No';
+};
+
+export const RouteLocationDetails: React.FC<{
+  kind: 'origin' | 'destination';
+  mainName: string;
+  city?: string;
+  mainWeight?: number;
+  secondaryClients?: TransportRouteClient[];
+  unit?: QuantityUnit;
+  getClientName: (id: string) => string | undefined;
+}> = ({ kind, mainName, city, mainWeight, secondaryClients = [], unit, getClientName }) => {
+  const isOrigin = kind === 'origin';
+  const formatWeight = (weight: number | undefined) =>
+    weight !== undefined && Number.isFinite(weight) ? formatQuantityWithUnit(weight, unit) : 'Not available';
+
+  return (
+    <div className={isOrigin ? 'pt-1' : undefined}>
+      <span className="text-emerald-700 block text-[10px] uppercase font-bold">{isOrigin ? 'Origin (From)' : 'Destination (To)'}</span>
+      <div className="font-bold text-slate-900 text-sm">
+        {mainName}{secondaryClients.length > 0 && <> <span className="text-xs text-slate-600 font-semibold tabular-nums">({formatWeight(mainWeight)})</span></>}
+      </div>
+      <div className="text-slate-500 text-[11px]">{city}</div>
+      {secondaryClients.length > 0 && (
+        <>
+          <div className="mt-2">
+            <span className="text-slate-400 block text-[10px] uppercase font-semibold">Secondary {isOrigin ? 'Origins' : 'Destinations'}</span>
+            {secondaryClients.map((client, index) => (
+              <div key={`${client.id}-${index}`} className="text-xs text-slate-500">
+                {index + 1}. {getClientName(client.id) || client.name || `Client #${client.id}`} <span className="font-semibold tabular-nums">({formatWeight(client.grossWeight)})</span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
 };
 
 export const TransportDetailScreen: React.FC = () => {
@@ -358,39 +394,16 @@ export const TransportDetailScreen: React.FC = () => {
           </h3>
 
           <div className="text-xs space-y-2.5">
-            <div>
-              <span className="text-emerald-700 block text-[10px] uppercase font-bold">Destination (To)</span>
-              <div className="font-bold text-slate-900 text-sm">{toClientName}</div>
-              <div className="text-slate-500 text-[11px]">{toClient?.city}</div>
-              {!!transport.secondaryToClients?.length && (
-                <div className="mt-2">
-                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Secondary Destinations</span>
-                  {transport.secondaryToClients.map((client, index) => (
-                    <div key={`${client.id}-${index}`} className="flex gap-1 text-xs text-slate-500">
-                      <span>{index + 1}.</span>
-                      <span>{clientMap.get(client.id)?.name || client.name || `Client #${client.id}`}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div className="pt-1">
-              <span className="text-emerald-700 block text-[10px] uppercase font-bold">Origin (From)</span>
-              <div className="font-bold text-slate-900 text-sm">{fromClientName}</div>
-              <div className="text-slate-500 text-[11px]">{fromClient?.city}</div>
-              {!!transport.secondaryFromClients?.length && (
-                <div className="mt-2">
-                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Secondary Origins</span>
-                  {transport.secondaryFromClients.map((client, index) => (
-                    <div key={`${client.id}-${index}`} className="flex gap-1 text-xs text-slate-500">
-                      <span>{index + 1}.</span>
-                      <span>{clientMap.get(client.id)?.name || client.name || `Client #${client.id}`}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            <RouteLocationDetails
+              kind="destination" mainName={toClientName} city={toClient?.city}
+              mainWeight={transport.toClientGrossWeight} secondaryClients={transport.secondaryToClients}
+              unit={transport.grossWeightUnit} getClientName={id => clientMap.get(id)?.name}
+            />
+            <RouteLocationDetails
+              kind="origin" mainName={fromClientName} city={fromClient?.city}
+              mainWeight={transport.fromClientGrossWeight} secondaryClients={transport.secondaryFromClients}
+              unit={transport.grossWeightUnit} getClientName={id => clientMap.get(id)?.name}
+            />
 
             <div className="pt-2 border-t border-slate-100">
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Transporter</span>

@@ -51,8 +51,10 @@ test('transport add, update and get preserve direction', async t => {
 test('transport add, update and get round-trip secondary route clients', async t => {
   const raw = {
     id: 101,
-    sec_from_clients: [{ client_id: 12, client: 'Godown 4' }, { client_id: 13, client: 'Airport' }],
-    sec_to_clients: [{ client_id: 14, client: 'Godown 8' }, { client_id: 16, client: 'Ashok Godown' }]
+    from_client_gross_wt: '10.5',
+    to_client_gross_wt: '8',
+    sec_from_clients: [{ client_id: 12, client: 'Godown 4', gross_wt: '2.5' }, { client_id: 13, client: 'Airport', gross_wt: 7 }],
+    sec_to_clients: [{ client_id: 14, client: 'Godown 8', gross_wt: 4 }, { client_id: 16, client: 'Ashok Godown', gross_wt: 8 }]
   };
   const post = t.mock.method(apiClient, 'postForm', async () => ({ data: raw }));
   const patch = t.mock.method(apiClient, 'patchForm', async () => ({ data: raw }));
@@ -60,12 +62,14 @@ test('transport add, update and get round-trip secondary route clients', async t
 
   const added = await transportsApi.add({
     billingFirmId: '5', commodityId: '3', orderless: true,
-    secondaryFromClients: [{ id: '12' }, { id: '13' }],
-    secondaryToClients: [{ id: '14' }, { id: '16' }]
+    fromClientGrossWeight: 10.5, toClientGrossWeight: 8,
+    secondaryFromClients: [{ id: '12', grossWeight: 2.5 }, { id: '13', grossWeight: 7 }],
+    secondaryToClients: [{ id: '14', grossWeight: 4 }, { id: '16', grossWeight: 8 }]
   });
   const updated = await transportsApi.update({
     id: '101', billingFirmId: '5', commodityId: '3',
-    secondaryFromClients: [], secondaryToClients: [{ id: '16' }]
+    fromClientGrossWeight: 20, toClientGrossWeight: 12,
+    secondaryFromClients: [], secondaryToClients: [{ id: '16', grossWeight: 8 }]
   });
   const loaded = await transportsApi.get('101');
 
@@ -73,13 +77,19 @@ test('transport add, update and get round-trip secondary route clients', async t
   const updateForm = patch.mock.calls[0].arguments[1];
   assert.ok(addForm);
   assert.ok(updateForm);
-  assert.equal(addForm.get('sec_from_clients'), '[12,13]');
-  assert.equal(addForm.get('sec_to_clients'), '[14,16]');
+  assert.equal(addForm.get('from_client_gross_wt'), '10.5');
+  assert.equal(addForm.get('to_client_gross_wt'), '8');
+  assert.deepEqual(JSON.parse(String(addForm.get('sec_from_clients'))), [{ client_id: 12, gross_wt: 2.5 }, { client_id: 13, gross_wt: 7 }]);
+  assert.deepEqual(JSON.parse(String(addForm.get('sec_to_clients'))), [{ client_id: 14, gross_wt: 4 }, { client_id: 16, gross_wt: 8 }]);
+  assert.equal(updateForm.get('from_client_gross_wt'), '20');
+  assert.equal(updateForm.get('to_client_gross_wt'), '12');
   assert.equal(updateForm.get('sec_from_clients'), '[]');
-  assert.equal(updateForm.get('sec_to_clients'), '[16]');
+  assert.deepEqual(JSON.parse(String(updateForm.get('sec_to_clients'))), [{ client_id: 16, gross_wt: 8 }]);
   for (const transport of [added, updated, loaded]) {
-    assert.deepEqual(transport.secondaryFromClients, [{ id: '12', name: 'Godown 4' }, { id: '13', name: 'Airport' }]);
-    assert.deepEqual(transport.secondaryToClients, [{ id: '14', name: 'Godown 8' }, { id: '16', name: 'Ashok Godown' }]);
+    assert.equal(transport.fromClientGrossWeight, 10.5);
+    assert.equal(transport.toClientGrossWeight, 8);
+    assert.deepEqual(transport.secondaryFromClients, [{ id: '12', name: 'Godown 4', grossWeight: 2.5 }, { id: '13', name: 'Airport', grossWeight: 7 }]);
+    assert.deepEqual(transport.secondaryToClients, [{ id: '14', name: 'Godown 8', grossWeight: 4 }, { id: '16', name: 'Ashok Godown', grossWeight: 8 }]);
   }
 });
 
