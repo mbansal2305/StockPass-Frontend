@@ -5,7 +5,7 @@ import { personalElectricityApi } from './personalElectricity';
 
 const matrix = () => ({
   year: 2026,
-  properties: [{ id: 42, name: 'Rental Property' }],
+  properties: [{ id: 42, name: 'Rental Property', ivrs: 'IVRS-001' }],
   months: Array.from({ length: 12 }, (_, index) => ({
     month: index + 1,
     month_name: String(index + 1),

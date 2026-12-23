@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Loader2, X, Zap } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, CircleDollarSign, Copy, Loader2, X, Zap } from 'lucide-react';
 import { personalElectricityApi, ElectricityBill, ElectricityDashboard, ElectricityMatrix, ElectricityProperty } from '../../api/personalElectricity';
 import type { RentGrandSummary } from '../../api/personalRent';
 import { useApp } from '../../context/AppContext';
@@ -135,6 +135,15 @@ export const PersonalElectricityScreen: React.FC = () => {
     setReceivedDate(cell.rcvd_date ?? localDateInputValue());
     setDialog({ property, month: month.month, monthName: month.month_name, cell });
   };
+  const copyIvrs = async (ivrs: string | null) => {
+    if (!ivrs) return;
+    try {
+      await navigator.clipboard.writeText(ivrs);
+      showToast('IVRS copied', 'success');
+    } catch (error) {
+      showToast(error instanceof Error ? `Could not copy IVRS: ${error.message}` : 'Could not copy IVRS', 'error');
+    }
+  };
   const save = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!dialog || saving) return;
@@ -236,7 +245,7 @@ export const PersonalElectricityScreen: React.FC = () => {
                 </div>
                 <div className="hidden overflow-x-auto lg:block"><table className="w-full min-w-[60rem] table-fixed text-left">
                   <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><tr><th scope="col" className="w-[16%] px-2 py-3">Property</th>{months.map(month => <th scope="col" key={month.month} title={month.month_name} className="px-0.5 py-3 text-center">{month.month_name.slice(0, 3)}</th>)}<th scope="col" className="w-[12%] px-2 py-3 text-right">Total</th></tr></thead>
-                  <tbody className="divide-y divide-slate-100">{visibleProperties.map(property => <tr key={property.id}><th scope="row" className="break-words px-2 py-3 text-xs font-semibold text-slate-800">{property.name}</th>{months.map(month => <td key={month.month} className="border-l border-slate-100 p-0.5">{renderCell(property, month)}</td>)}<td className="break-all border-l border-slate-100 px-2 py-3 text-right text-xs font-semibold text-slate-800">{totalFor(property)}</td></tr>)}</tbody>
+                  <tbody className="divide-y divide-slate-100">{visibleProperties.map(property => <tr key={property.id}><th scope="row" className="break-words px-2 py-3 text-xs font-semibold text-slate-800"><div className="flex flex-col items-start">{property.name}{property.ivrs && <span className="flex items-center gap-1 text-[10px] font-normal text-slate-500">{property.ivrs}<button type="button" aria-label={`Copy IVRS for ${property.name}`} title="Copy IVRS" onClick={() => void copyIvrs(property.ivrs)} className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Copy className="h-3.5 w-3.5" /></button></span>}</div></th>{months.map(month => <td key={month.month} className="border-l border-slate-100 p-0.5">{renderCell(property, month)}</td>)}<td className="break-all border-l border-slate-100 px-2 py-3 text-right text-xs font-semibold text-slate-800">{totalFor(property)}</td></tr>)}</tbody>
                 </table></div>
                 <div ref={mobileMatrixRef} className="divide-y divide-slate-100 lg:hidden">{visibleProperties.map(property => <details key={property.id} open={!collapsedProperties.has(property.id)} className="group min-w-0 p-3 sm:p-4">
                   <summary onClick={event => {
@@ -249,7 +258,14 @@ export const PersonalElectricityScreen: React.FC = () => {
                     });
                   }} className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
                     <ChevronRight className="h-4 w-4 shrink-0 text-slate-500 transition-transform group-open:rotate-90" aria-hidden="true" />
-                    <h3 className="min-w-0 flex-1 break-words text-sm font-bold text-slate-800">{property.name}</h3>
+                    <div className="min-w-0 flex-1 break-words">
+                      <h3 className="text-sm font-bold text-slate-800">{property.name}</h3>
+                      {property.ivrs && <span className="mt-0.5 flex items-center gap-1 text-[10px] font-normal text-slate-500">{property.ivrs}<button type="button" aria-label={`Copy IVRS for ${property.name}`} title="Copy IVRS" onClick={event => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        void copyIvrs(property.ivrs);
+                      }} className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Copy className="h-3.5 w-3.5" /></button></span>}
+                    </div>
                     <div className="text-right text-[10px] text-slate-500">Year total<div className="mt-0.5 break-all text-xs font-semibold text-slate-800">{totalFor(property)}</div></div>
                   </summary>
                   <div data-electricity-months role="group" aria-label={`${property.name} monthly bills, scroll horizontally`} tabIndex={0} className="mt-3 flex min-w-0 gap-2 overflow-x-auto pb-2">{months.map(month => <div key={month.month} data-current-month={month.month === new Date().getMonth() + 1 ? '' : undefined} className="w-28 shrink-0 rounded-lg border border-slate-100">{renderCell(property, month, true)}</div>)}</div>

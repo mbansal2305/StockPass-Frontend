@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, Copy, Edit2, Home, Loader2, MapPin, Plus, Search, Trash2, Users, X } from 'lucide-react';
+import { Building2, Copy, Edit2, Home, Loader2, MapPin, Plus, Search, ShieldCheck, Trash2, Users, X } from 'lucide-react';
 import { personalMasterApi, PersonalFamilyMember, PersonalProperty, PropertyManagementFilter } from '../../api/personalMaster';
 import { useApp } from '../../context/AppContext';
 import { ConfirmationModal } from '../common/ConfirmationModal';
+import { PersonalInsuranceTab } from './PersonalInsuranceTab';
 
-type PersonalTab = 'properties' | 'family';
+type PersonalTab = 'properties' | 'family' | 'insurance';
 
 interface PropertyForm {
   name: string;
@@ -212,7 +213,7 @@ export const PersonalMasterScreen: React.FC = () => {
   }, [tab, debouncedSearch, page, propertyManagementFilter, showToast]);
 
   useEffect(() => {
-    if (currentUser?.role === 'OWNER') void loadData();
+    if (currentUser?.role === 'OWNER' && tab !== 'insurance') void loadData();
   }, [currentUser?.role, loadData]);
 
   if (currentUser?.role !== 'OWNER') {
@@ -325,21 +326,25 @@ export const PersonalMasterScreen: React.FC = () => {
           <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900">
             <Home className="h-5 w-5 text-blue-600" /> Personal Master Data
           </h1>
-          <p className="mt-0.5 text-xs text-slate-500">Manage personal properties and family members.</p>
+          <p className="mt-0.5 text-xs text-slate-500">Manage properties, family members, and insurance policies.</p>
         </div>
-        <div className="inline-flex self-start rounded-xl bg-slate-200/80 p-1 sm:self-auto">
+        <div className="inline-flex flex-wrap self-start rounded-xl bg-slate-200/80 p-1 sm:self-auto">
           <button type="button" onClick={() => { setTab('properties'); setPropertyManagementFilter('all'); setPage(1); setSearch(''); }}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${propertiesTab ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}>
             <Building2 className="h-3.5 w-3.5" /> Properties
           </button>
           <button type="button" onClick={() => { setTab('family'); setPropertyManagementFilter('all'); setPage(1); setSearch(''); }}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${!propertiesTab ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}>
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === 'family' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}>
             <Users className="h-3.5 w-3.5" /> Family Members
+          </button>
+          <button type="button" onClick={() => { setTab('insurance'); setPropertyManagementFilter('all'); setPage(1); setSearch(''); }}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === 'insurance' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'}`}>
+            <ShieldCheck className="h-3.5 w-3.5" /> Insurance
           </button>
         </div>
       </div>
 
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
+      {tab === 'insurance' ? <PersonalInsuranceTab /> : <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xs">
         <div className="flex flex-col justify-between gap-3 border-b border-slate-100 p-3.5 sm:flex-row sm:items-center">
           <div className="relative min-w-[220px] flex-1 sm:max-w-md">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -477,7 +482,7 @@ export const PersonalMasterScreen: React.FC = () => {
             <button type="button" disabled={page >= totalPages || isLoading} onClick={() => setPage(current => current + 1)} className="rounded border border-slate-200 px-2.5 py-1 disabled:opacity-40">Next</button>
           </div>
         </div>
-      </section>
+      </section>}
 
       {propertyModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">

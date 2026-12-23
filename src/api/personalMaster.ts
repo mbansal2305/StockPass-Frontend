@@ -30,6 +30,21 @@ export interface PersonalFamilyMember {
   phone_number?: string | null;
 }
 
+export interface PersonalInsurance {
+  id: number;
+  member_id: number;
+  dob: string | null;
+  policy_number: string;
+  insurer: string;
+  start_date: string | null;
+  maturity_date: string | null;
+  insured_amount: string | null;
+  premium_amount: string | null;
+  notes: string;
+}
+
+export type PersonalInsuranceInput = Omit<PersonalInsurance, 'id'>;
+
 export type PropertyManagementFilter = 'is_rent' | 'is_electricity' | 'is_land';
 
 export interface PersonalMasterPage<T> {
@@ -63,6 +78,49 @@ function parseItemResponse<T>(response: any): T {
 }
 
 export const personalMasterApi = {
+  async listMemberOptions(): Promise<Pick<PersonalFamilyMember, 'id' | 'name'>[]> {
+    const response = await apiClient.get<{ success: boolean; data: Pick<PersonalFamilyMember, 'id' | 'name'>[]; message?: string }>('/personal-master/member/sel/');
+    if (response?.success !== true || !Array.isArray(response.data)) {
+      throw new Error(response?.message || 'Invalid family member options response');
+    }
+    return response.data;
+  },
+
+  async listInsurance(search = '', page = 1, pageSize = 10, memberId?: number): Promise<PersonalMasterPage<PersonalInsurance>> {
+    const response = await apiClient.post('/personal-master/insurance/lst/', {
+      ...(search.trim() ? { search: search.trim() } : {}),
+      ...(memberId !== undefined ? { member_id: memberId } : {}),
+      page,
+      page_size: pageSize
+    });
+    return parseListResponse<PersonalInsurance>(response);
+  },
+
+  async getInsurance(id: PersonalInsurance['id']): Promise<PersonalInsurance> {
+    return parseItemResponse<PersonalInsurance>(
+      await apiClient.get(`/personal-master/insurance/get/?id=${encodeURIComponent(String(id))}`)
+    );
+  },
+
+  async addInsurance(insurance: PersonalInsuranceInput): Promise<PersonalInsurance> {
+    return parseItemResponse<PersonalInsurance>(
+      await apiClient.post('/personal-master/insurance/add/', insurance)
+    );
+  },
+
+  async updateInsurance(id: PersonalInsurance['id'], insurance: Partial<PersonalInsuranceInput>): Promise<PersonalInsurance> {
+    return parseItemResponse<PersonalInsurance>(
+      await apiClient.patch('/personal-master/insurance/upd/', { id, ...insurance })
+    );
+  },
+
+  async deleteInsurance(id: PersonalInsurance['id']): Promise<void> {
+    const response = await apiClient.delete<{ success: boolean; message?: string }>('/personal-master/insurance/del/', {
+      body: JSON.stringify({ id })
+    });
+    if (response?.success !== true) throw new Error(response?.message || 'Insurance policy could not be deleted');
+  },
+
   async getProperty(id: PersonalProperty['id']): Promise<PersonalProperty> {
     const response = await apiClient.get<any>(
       `/personal-master/property/get/?id=${encodeURIComponent(String(id))}`

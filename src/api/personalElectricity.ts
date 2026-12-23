@@ -4,6 +4,7 @@ import type { RentGrandSummary } from './personalRent';
 export interface ElectricityProperty {
   id: number;
   name: string;
+  ivrs: string | null;
 }
 
 export interface ElectricityBill {
@@ -50,7 +51,8 @@ export const personalElectricityApi = {
   async year(year: number): Promise<ElectricityMatrix> {
     const data = dataFrom(await apiClient.get<ApiResponse<ElectricityMatrix>>(`/personal-electricity/year/?year=${year}`));
     if (data.year !== year || !Array.isArray(data.properties)
-      || data.properties.some(property => !property || !Number.isInteger(property.id) || typeof property.name !== 'string')
+      || data.properties.some(property => !property || !Number.isInteger(property.id) || typeof property.name !== 'string'
+        || (property.ivrs !== null && typeof property.ivrs !== 'string'))
       || new Set(data.properties.map(property => property.id)).size !== data.properties.length
       || !Array.isArray(data.months) || data.months.length !== 12
       || data.months.some(month => !month || !Number.isInteger(month.month) || month.month < 1 || month.month > 12
