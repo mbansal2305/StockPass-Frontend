@@ -9,6 +9,14 @@ export interface SearchableOption {
   highlightText?: string;
 }
 
+export const selectedOptionsFirst = (options: SearchableOption[], selectedIds: string[]) => {
+  const selected = new Set(selectedIds);
+  return [
+    ...options.filter(option => selected.has(option.id)),
+    ...options.filter(option => !selected.has(option.id))
+  ];
+};
+
 export const scrollActiveOptionIntoView = (list: HTMLDivElement | null, activeIndex: number) => {
   const option = list?.children.item(activeIndex);
   if (!list || !option) return;
@@ -254,11 +262,12 @@ export const MultiSearchableSelect: React.FC<MultiSearchableSelectProps> = ({
   const [activeIndex, setActiveIndex] = useState(0);
   const optionsRef = useRef<HTMLDivElement>(null);
   const normalizedQuery = query.trim().toLowerCase();
-  const filteredOptions = normalizedQuery
+  const matchingOptions = normalizedQuery
     ? options.filter(option =>
         `${option.label} ${option.searchText || ''}`.toLowerCase().includes(normalizedQuery)
       )
     : options;
+  const filteredOptions = selectedOptionsFirst(matchingOptions, selectedIds);
   const activeOptionIndex = filteredOptions.length ? Math.min(activeIndex, filteredOptions.length - 1) : -1;
   const selectedOptions = options.filter(option => selectedIds.includes(option.id));
   const searchPlaceholder = selectedOptions.length > 0
@@ -269,12 +278,16 @@ export const MultiSearchableSelect: React.FC<MultiSearchableSelectProps> = ({
     if (keyboardNavigation && isOpen && activeOptionIndex >= 0) {
       scrollActiveOptionIntoView(optionsRef.current, activeOptionIndex);
     }
-  }, [keyboardNavigation, isOpen, activeOptionIndex, normalizedQuery, filteredOptions.length]);
+  }, [keyboardNavigation, isOpen, activeOptionIndex, normalizedQuery, filteredOptions.length, selectedIds]);
 
-  const toggleOption = (optionId: string) => {
-    onChange(selectedIds.includes(optionId)
+  const toggleOption = (optionId: string, nextOptionId: string) => {
+    const updatedIds = selectedIds.includes(optionId)
       ? selectedIds.filter(idValue => idValue !== optionId)
-      : [...selectedIds, optionId]);
+      : [...selectedIds, optionId];
+    if (keyboardNavigation) {
+      setActiveIndex(selectedOptionsFirst(matchingOptions, updatedIds).findIndex(option => option.id === nextOptionId));
+    }
+    onChange(updatedIds);
   };
 
   return (
@@ -327,8 +340,10 @@ export const MultiSearchableSelect: React.FC<MultiSearchableSelectProps> = ({
           } else if (keyboardNavigation && event.key === 'Tab' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && isOpen) {
             event.preventDefault();
             if (!event.repeat && activeOptionIndex >= 0) {
-              toggleOption(filteredOptions[activeOptionIndex].id);
-              setActiveIndex(Math.min(activeOptionIndex + 1, filteredOptions.length - 1));
+              toggleOption(
+                filteredOptions[activeOptionIndex].id,
+                filteredOptions[Math.min(activeOptionIndex + 1, filteredOptions.length - 1)].id
+              );
             }
           } else if (keyboardNavigation && event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
             event.preventDefault();
@@ -362,7 +377,7 @@ export const MultiSearchableSelect: React.FC<MultiSearchableSelectProps> = ({
                   aria-selected={isSelected}
                   onMouseDown={event => { if (keyboardNavigation) event.preventDefault(); }}
                   onMouseMove={() => { if (keyboardNavigation) setActiveIndex(index); }}
-                  onClick={() => toggleOption(option.id)}
+                  onClick={() => toggleOption(option.id, option.id)}
                   className={`flex w-full items-center justify-between gap-2 rounded px-2.5 py-2 text-left text-xs hover:bg-blue-50 ${
                     keyboardNavigation && index === activeOptionIndex
                       ? 'bg-blue-100 ring-1 ring-inset ring-blue-400'

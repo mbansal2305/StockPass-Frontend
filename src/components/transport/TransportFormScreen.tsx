@@ -26,7 +26,7 @@ const isFlagEnabled = (value: boolean | string | undefined): boolean => {
 };
 
 const getTransportTypeStatus = (transportType: TransportType): TransportStatus => {
-  if (transportType === 'Normal') return 'PAID';
+  if (transportType === 'Normal' || transportType === 'Spot') return 'PAID';
   return transportType === 'Finance' ? 'FINANCE' : 'DELIVERY';
 };
 
@@ -980,6 +980,7 @@ export const TransportFormScreen: React.FC = () => {
                 <option value="Normal">Normal</option>
                 <option value="Delivery">Delivery</option>
                 <option value="Finance">Finance</option>
+                <option value="Spot">Spot</option>
               </select>
             </div>
 
@@ -1445,6 +1446,8 @@ export const TransportFormScreen: React.FC = () => {
                 <option value={getTransportTypeStatus(formData.transportType)}>
                   {formData.transportType === 'Normal'
                     ? 'Paid'
+                    : formData.transportType === 'Spot'
+                      ? 'Paid'
                     : formData.transportType === 'Finance'
                       ? 'Finance'
                       : 'Delivery'}

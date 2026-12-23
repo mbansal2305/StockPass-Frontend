@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { zipSync } from 'fflate';
 import { TransportPaymentsFilterState, useApp } from '../../context/AppContext';
-import { Broker, Transport, TransportRentType, QuantityUnit, TransportStatus, Transporter } from '../../types';
+import { Broker, Transport, TransportRentType, QuantityUnit, TransportStatus, TransportTypeFilter, Transporter } from '../../types';
 import { PaginatedTransportsResult, TransportClientOption, transportsApi } from '../../api';
 import { masterApi } from '../../api/master';
 import { ConfirmationModal } from '../common/ConfirmationModal';
@@ -252,8 +252,8 @@ export const TransportPaymentsScreen: React.FC = () => {
   const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>(() => transportPaymentsFilterState?.billingFirmFilter ?? []);
   const [fromPartyFilter, setFromPartyFilter] = useState<string[]>(() => transportPaymentsFilterState?.fromPartyFilter ?? []);
   const [toPartyFilter, setToPartyFilter] = useState<string[]>(() => transportPaymentsFilterState?.toPartyFilter ?? []);
-  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>(
-    () => transportPaymentsFilterState?.transportTypeFilter ?? ''
+  const [transportTypeFilter, setTransportTypeFilter] = useState<TransportTypeFilter[]>(
+    () => transportPaymentsFilterState?.transportTypeFilter ?? []
   );
   const [brokerFilter, setBrokerFilter] = useState<string[]>(() => transportPaymentsFilterState?.brokerFilter ?? []);
   const [datePreset, setDatePreset] = useState<DatePreset>(() => transportPaymentsFilterState?.datePreset ?? 'all');
@@ -357,7 +357,7 @@ export const TransportPaymentsScreen: React.FC = () => {
     setBillingFirmFilter([]);
     setFromPartyFilter([]);
     setToPartyFilter([]);
-    setTransportTypeFilter('');
+    setTransportTypeFilter([]);
     setBrokerFilter([]);
     setDatePreset('all');
     setLoadingDateFrom('');
@@ -450,7 +450,7 @@ export const TransportPaymentsScreen: React.FC = () => {
       billing_firm: toNumericIds(billingFirmFilter),
       from_party: toNumericIds(fromPartyFilter),
       to_party: toNumericIds(toPartyFilter),
-      transport_type: canFilterTransportType && transportTypeFilter ? transportTypeFilter : null,
+      transport_type: canFilterTransportType && transportTypeFilter.length > 0 ? transportTypeFilter : null,
       broker: toBrokerIds(brokerFilter),
       loading_start_date: loadingDateFrom || undefined,
       loading_end_date: loadingDateTo || undefined,
@@ -818,7 +818,7 @@ export const TransportPaymentsScreen: React.FC = () => {
         </div>
       </div>
 
-      <div id="transport-payments-filter-panel" className={`space-y-4 ${filtersCollapsed ? 'hidden' : ''}`}>
+      <div id="transport-payments-filter-panel" className={`relative z-[60] space-y-4 ${filtersCollapsed ? 'hidden' : ''}`}>
       <div className="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-2xs">
         <p className="text-xs text-slate-500">Filters: Up/Down to navigate, Tab to toggle, Enter for next filter, Shift+Tab to go back.</p>
         <div className="grid grid-cols-1 gap-2.5">
@@ -856,29 +856,20 @@ export const TransportPaymentsScreen: React.FC = () => {
               onChange={values => { setFromPartyFilter(values); setCurrentPageNum(1); }}
             />
             {canFilterTransportType && (
-              <select
+              <MultiSearchableSelect
                 id="transport-payments-type-filter"
-                aria-label="Transport Type"
-                value={transportTypeFilter}
-                onChange={event => {
-                  const value = event.currentTarget.value;
-                  setTransportTypeFilter(
-                    value === 'normal' || value === 'delivery' || value === 'finance' ? value : ''
-                  );
-                  setCurrentPageNum(1);
-                }}
-                onKeyDown={event => {
-                  if (event.key === 'Enter') {
-                    document.getElementById('transport-payments-commodity-filter')?.focus();
-                  }
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              >
-                <option value="">All Transport Types</option>
-                <option value="normal">Normal</option>
-                <option value="delivery">Delivery</option>
-                <option value="finance">Finance</option>
-              </select>
+                selectedIds={transportTypeFilter}
+                options={[
+                  { id: 'normal', label: 'Normal' },
+                  { id: 'delivery', label: 'Delivery' },
+                  { id: 'finance', label: 'Finance' },
+                  { id: 'spot', label: 'Spot' }
+                ]}
+                placeholder="All Transport Types"
+                keyboardNavigation
+                nextFocusId="transport-payments-commodity-filter"
+                onChange={values => { setTransportTypeFilter(values as TransportTypeFilter[]); setCurrentPageNum(1); }}
+              />
             )}
             <MultiSearchableSelect
               id="transport-payments-commodity-filter"
@@ -934,7 +925,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               nextFocusId="transport-payments-loading-date-all"
               onChange={values => { setBrokerFilter(values); setCurrentPageNum(1); }}
             />
-            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || datePreset !== 'all' || loadingDateFrom || loadingDateTo || activeStatus !== 'PENDING') && (
+            {(searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter.length > 0 || brokerFilter.length > 0 || datePreset !== 'all' || loadingDateFrom || loadingDateTo || activeStatus !== 'PENDING') && (
               <button
                 type="button"
                 onClick={resetFilters}
@@ -1264,11 +1255,13 @@ export const TransportPaymentsScreen: React.FC = () => {
                     <div className="flex min-w-0 items-center gap-1">
                       {transport.transportType && transport.transportType !== 'Normal' && (
                         <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
-                          transport.transportType === 'Finance'
+                          transport.transportType === 'Spot'
+                            ? 'border-teal-200 bg-teal-50 text-teal-800'
+                            : transport.transportType === 'Finance'
                             ? 'border-purple-200 bg-purple-50 text-purple-800'
                             : 'border-blue-200 bg-blue-50 text-blue-800'
                         }`}>
-                          {transport.transportType === 'Finance' ? 'FIN' : 'DEL'}
+                          {transport.transportType === 'Spot' ? 'SPOT' : transport.transportType === 'Finance' ? 'FIN' : 'DEL'}
                         </span>
                       )}
                       <div className="min-w-0 truncate font-mono font-bold text-slate-900" title={transport.billNumber}>

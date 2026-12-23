@@ -1,4 +1,4 @@
-import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportDirection, TransportItem, TransportRentType, TransportRouteClient, TransportStatus, TransportType, Transporter } from '../types';
+import { BusinessClient, Commodity, Order, QuantityUnit, Transport, TransportBankDetails, TransportDirection, TransportItem, TransportRentType, TransportRouteClient, TransportStatus, TransportType, TransportTypeFilter, Transporter } from '../types';
 import { apiClient } from './client';
 import { transformBackendOrderToFrontend } from './orders';
 import { roundToTwoDecimals } from '../utils/numbers';
@@ -42,7 +42,7 @@ export interface TransportListPayload {
   billing_firm?: number[];
   from_party?: number[];
   to_party?: number[];
-  transport_type?: 'normal' | 'delivery' | 'finance' | null;
+  transport_type?: TransportTypeFilter[] | null;
   broker?: (number | null)[];
   loading_start_date?: string;
   loading_end_date?: string;
@@ -212,6 +212,7 @@ const normalizeTransportType = (value: unknown): TransportType => {
   const transportType = String(value ?? '').trim().toLowerCase();
   if (transportType === 'delivery') return 'Delivery';
   if (transportType === 'finance') return 'Finance';
+  if (transportType === 'spot') return 'Spot';
   return 'Normal';
 };
 

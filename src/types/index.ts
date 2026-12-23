@@ -285,7 +285,8 @@ export interface TransportItem {
 
 export type TransportStatus = 'DRAFT' | 'PENDING' | 'DELIVERY' | 'FINANCE' | 'PAID' | 'REJECTED';
 export type TransportRentType = 'fix' | 'per_unit';
-export type TransportType = 'Normal' | 'Delivery' | 'Finance';
+export type TransportType = 'Normal' | 'Delivery' | 'Finance' | 'Spot';
+export type TransportTypeFilter = Lowercase<TransportType>;
 export type TransportDirection = 'inward' | 'outward';
 
 export interface TransportBankDetails {

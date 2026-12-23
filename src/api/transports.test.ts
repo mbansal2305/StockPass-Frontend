@@ -23,6 +23,10 @@ test('update metadata author is retained when present or provided as an alias', 
   }
 });
 
+test('spot transport type is normalized from the API', () => {
+  assert.equal(transformBackendTransport({ transport_type: 'spot' }).transportType, 'Spot');
+});
+
 test('transport add, update and get preserve direction', async t => {
   const post = t.mock.method(apiClient, 'postForm', async () => ({ data: { id: 1, direction: 'inward' } }));
   const patch = t.mock.method(apiClient, 'patchForm', async () => ({ data: { id: 1, direction: 'outward' } }));
@@ -152,7 +156,7 @@ test('transport list preserves inward and outward directions from the API', asyn
   assert.equal(result.results[1].billingFirmImageUrl, 'http://localhost:8000/media/profile_picture/firm.png');
 });
 
-test('transport list sends the selected direction filter', async t => {
+test('transport list sends selected transport types as a list', async t => {
   const post = t.mock.method(apiClient, 'post', async () => ({
     data: { page: 1, page_size: 100, total: 0, total_pages: 1, results: [] }
   }));
@@ -161,7 +165,7 @@ test('transport list sends the selected direction filter', async t => {
     direction: 'outward',
     from_party: [11, 12],
     to_party: [21],
-    transport_type: 'delivery'
+    transport_type: ['delivery', 'spot']
   });
 
   assert.equal(post.mock.calls[0].arguments[0], '/transports/lst');
@@ -171,7 +175,7 @@ test('transport list sends the selected direction filter', async t => {
     direction: 'outward',
     from_party: [11, 12],
     to_party: [21],
-    transport_type: 'delivery'
+    transport_type: ['delivery', 'spot']
   });
 });
 
@@ -193,7 +197,7 @@ test('transport payment list sends separate party filters and transport type', a
   await transportsApi.listPaymentsPaginated({
     from_party: [11],
     to_party: [21, 22],
-    transport_type: 'finance'
+    transport_type: ['finance', 'spot']
   });
 
   assert.equal(post.mock.calls[0].arguments[0], '/transports/payments/lst');
@@ -202,7 +206,7 @@ test('transport payment list sends separate party filters and transport type', a
     page_size: 100,
     from_party: [11],
     to_party: [21, 22],
-    transport_type: 'finance'
+    transport_type: ['finance', 'spot']
   });
 });
 

@@ -548,11 +548,13 @@ export const OrderDetailScreen: React.FC = () => {
                         <div className="flex items-center gap-1.5">
                           {t.transportType && t.transportType !== 'Normal' && (
                             <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
-                              t.transportType === 'Finance'
+                              t.transportType === 'Spot'
+                                ? 'border-teal-200 bg-teal-50 text-teal-800'
+                                : t.transportType === 'Finance'
                                 ? 'border-purple-200 bg-purple-50 text-purple-800'
                                 : 'border-blue-200 bg-blue-50 text-blue-800'
                             }`}>
-                              {t.transportType === 'Finance' ? 'FIN' : 'DEL'}
+                              {t.transportType === 'Spot' ? 'SPOT' : t.transportType === 'Finance' ? 'FIN' : 'DEL'}
                             </span>
                           )}
                           <span>{t.billNumber || '-'}</span>

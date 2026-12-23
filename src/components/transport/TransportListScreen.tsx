@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useLayoutEffect, useRef, useCallback } from 'react';
 import { TransportListFilterState, useApp } from '../../context/AppContext';
-import { Broker, Transport, TransportDirection, TransportStatus, Transporter } from '../../types';
+import { Broker, Transport, TransportDirection, TransportStatus, TransportTypeFilter, Transporter } from '../../types';
 import { PaginatedTransportsResult, transportsApi } from '../../api';
 import { masterApi } from '../../api/master';
 import {
@@ -185,8 +185,8 @@ export const TransportListScreen: React.FC = () => {
   const [billingFirmFilter, setBillingFirmFilter] = useState<string[]>(() => transportListFilterState?.billingFirmFilter ?? []);
   const [fromPartyFilter, setFromPartyFilter] = useState<string[]>(() => transportListFilterState?.fromPartyFilter ?? []);
   const [toPartyFilter, setToPartyFilter] = useState<string[]>(() => transportListFilterState?.toPartyFilter ?? []);
-  const [transportTypeFilter, setTransportTypeFilter] = useState<'' | 'normal' | 'delivery' | 'finance'>(
-    () => transportListFilterState?.transportTypeFilter ?? ''
+  const [transportTypeFilter, setTransportTypeFilter] = useState<TransportTypeFilter[]>(
+    () => transportListFilterState?.transportTypeFilter ?? []
   );
   const [brokerFilter, setBrokerFilter] = useState<string[]>(() => transportListFilterState?.brokerFilter ?? []);
   const [datePreset, setDatePreset] = useState<DatePreset>(() => transportListFilterState?.datePreset ?? 'all');
@@ -276,7 +276,7 @@ export const TransportListScreen: React.FC = () => {
     setBillingFirmFilter([]);
     setFromPartyFilter([]);
     setToPartyFilter([]);
-    setTransportTypeFilter('');
+    setTransportTypeFilter([]);
     setBrokerFilter([]);
     setDatePreset('all');
     setLoadingDateFrom('');
@@ -394,7 +394,7 @@ export const TransportListScreen: React.FC = () => {
       billing_firm: toNumericIds(billingFirmFilter),
       from_party: toNumericIds(fromPartyFilter),
       to_party: toNumericIds(toPartyFilter),
-      transport_type: canFilterTransportType && transportTypeFilter ? transportTypeFilter : null,
+      transport_type: canFilterTransportType && transportTypeFilter.length > 0 ? transportTypeFilter : null,
       broker: toBrokerIds(brokerFilter),
       loading_start_date: loadingDateFrom || undefined,
       loading_end_date: loadingDateTo || undefined,
@@ -676,29 +676,20 @@ export const TransportListScreen: React.FC = () => {
               onChange={values => { setFromPartyFilter(values); setCurrentPageNum(1); }}
             />
             {canFilterTransportType && (
-              <select
+              <MultiSearchableSelect
                 id="transport-type-filter"
-                aria-label="Transport Type"
-                value={transportTypeFilter}
-                onChange={event => {
-                  const value = event.currentTarget.value;
-                  setTransportTypeFilter(
-                    value === 'normal' || value === 'delivery' || value === 'finance' ? value : ''
-                  );
-                  setCurrentPageNum(1);
-                }}
-                onKeyDown={event => {
-                  if (event.key === 'Enter') {
-                    document.getElementById('transport-commodity-filter')?.focus();
-                  }
-                }}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
-              >
-                <option value="">All Transport Types</option>
-                <option value="normal">Normal</option>
-                <option value="delivery">Delivery</option>
-                <option value="finance">Finance</option>
-              </select>
+                selectedIds={transportTypeFilter}
+                options={[
+                  { id: 'normal', label: 'Normal' },
+                  { id: 'delivery', label: 'Delivery' },
+                  { id: 'finance', label: 'Finance' },
+                  { id: 'spot', label: 'Spot' }
+                ]}
+                placeholder="All Transport Types"
+                keyboardNavigation
+                nextFocusId="transport-commodity-filter"
+                onChange={values => { setTransportTypeFilter(values as TransportTypeFilter[]); setCurrentPageNum(1); }}
+              />
             )}
             <MultiSearchableSelect
               id="transport-commodity-filter"
@@ -750,7 +741,7 @@ export const TransportListScreen: React.FC = () => {
               nextFocusId="transport-loading-date-all"
               onChange={values => { setBrokerFilter(values); setCurrentPageNum(1); }}
             />
-            {(activeTab !== 'PENDING' || directionFilter !== 'outward' || searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter || brokerFilter.length > 0 || datePreset !== 'all' || loadingDateFrom || loadingDateTo) && (
+            {(activeTab !== 'PENDING' || directionFilter !== 'outward' || searchTerm || commodityFilter.length > 0 || transporterFilter.length > 0 || billingFirmFilter.length > 0 || fromPartyFilter.length > 0 || toPartyFilter.length > 0 || transportTypeFilter.length > 0 || brokerFilter.length > 0 || datePreset !== 'all' || loadingDateFrom || loadingDateTo) && (
               <button
                 type="button"
                 onClick={handleResetFilters}
@@ -1150,11 +1141,13 @@ export const TransportListScreen: React.FC = () => {
                         <div className="flex items-center gap-2">
                           {t.transportType && t.transportType !== 'Normal' && (
                             <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
-                              t.transportType === 'Finance'
+                              t.transportType === 'Spot'
+                                ? 'border-teal-200 bg-teal-50 text-teal-800'
+                                : t.transportType === 'Finance'
                                 ? 'border-purple-200 bg-purple-50 text-purple-800'
                                 : 'border-blue-200 bg-blue-50 text-blue-800'
                             }`}>
-                              {t.transportType === 'Finance' ? 'FIN' : 'DEL'}
+                              {t.transportType === 'Spot' ? 'SPOT' : t.transportType === 'Finance' ? 'FIN' : 'DEL'}
                             </span>
                           )}
                           <button

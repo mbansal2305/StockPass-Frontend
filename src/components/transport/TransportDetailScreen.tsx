@@ -219,11 +219,13 @@ export const TransportDetailScreen: React.FC = () => {
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               {transport.transportType && transport.transportType !== 'Normal' && (
                 <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[12px] font-bold tracking-wide ${
-                  transport.transportType === 'Finance'
+                  transport.transportType === 'Spot'
+                    ? 'border-teal-200 bg-teal-50 text-teal-800'
+                    : transport.transportType === 'Finance'
                     ? 'border-purple-200 bg-purple-50 text-purple-800'
                     : 'border-blue-200 bg-blue-50 text-blue-800'
                 }`}>
-                  {transport.transportType === 'Finance' ? 'FIN' : 'DEL'}
+                  {transport.transportType === 'Spot' ? 'SPOT' : transport.transportType === 'Finance' ? 'FIN' : 'DEL'}
                 </span>
               )}
               <span className="font-mono text-xl font-bold text-slate-900">{transport.billNumber}</span>
@@ -325,7 +327,7 @@ export const TransportDetailScreen: React.FC = () => {
             >
               <option value="DRAFT">Draft</option>
               <option value="PENDING">Pending</option>
-              {transport.transportType === 'Normal' && <option value="REJECTED">Rejected</option>}
+              {(transport.transportType === 'Normal' || transport.transportType === 'Spot') && <option value="REJECTED">Rejected</option>}
               <option
                 value={
                   transport.transportType === 'Finance'

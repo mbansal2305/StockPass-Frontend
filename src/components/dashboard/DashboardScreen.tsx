@@ -369,11 +369,13 @@ export const DashboardScreen: React.FC = () => {
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                             {transportType && transportType !== 'normal' && (
                               <span className={`inline-flex shrink-0 items-center rounded-full border px-1.5 py-0.5 font-sans text-[9px] font-bold tracking-wide ${
-                                transportType === 'finance'
+                                transportType === 'spot'
+                                  ? 'border-teal-200 bg-teal-50 text-teal-800'
+                                  : transportType === 'finance'
                                   ? 'border-purple-200 bg-purple-50 text-purple-800'
                                   : 'border-blue-200 bg-blue-50 text-blue-800'
                               }`}>
-                                {transportType === 'finance' ? 'FIN' : 'DEL'}
+                                {transportType === 'spot' ? 'SPOT' : transportType === 'finance' ? 'FIN' : 'DEL'}
                               </span>
                             )}
                             <span className="font-mono font-bold text-slate-900">{transport.bill_no}</span>

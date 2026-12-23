@@ -13,6 +13,7 @@ import {
   Transport,
   TransportDirection,
   TransportStatus,
+  TransportTypeFilter,
   UserRole,
   MasterEntityType,
   OrderListSchema,
@@ -86,7 +87,7 @@ export interface TransportListFilterState {
   billingFirmFilter: string[];
   fromPartyFilter: string[];
   toPartyFilter: string[];
-  transportTypeFilter: '' | 'normal' | 'delivery' | 'finance';
+  transportTypeFilter: TransportTypeFilter[];
   brokerFilter: string[];
   datePreset: 'all' | 'month' | 'three-months' | 'six-months' | 'range';
   loadingDateFrom: string;
@@ -101,7 +102,7 @@ export interface TransportPaymentsFilterState {
   billingFirmFilter: string[];
   fromPartyFilter: string[];
   toPartyFilter: string[];
-  transportTypeFilter: '' | 'normal' | 'delivery' | 'finance';
+  transportTypeFilter: TransportTypeFilter[];
   brokerFilter: string[];
   datePreset: 'all' | 'month' | 'three-months' | 'six-months' | 'range';
   loadingDateFrom: string;

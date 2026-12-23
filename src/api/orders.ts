@@ -154,6 +154,8 @@ export function transformBackendOrderToFrontend(raw: any): Order {
           ? 'Finance'
           : rawTransportType === 'delivery'
           ? 'Delivery'
+          : rawTransportType === 'spot'
+          ? 'Spot'
           : rawTransportType
           ? 'Normal'
           : undefined,
