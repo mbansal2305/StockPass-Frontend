@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { zipSync } from 'fflate';
 import { TransportPaymentsFilterState, useApp } from '../../context/AppContext';
-import { Broker, Transport, TransportRentType, QuantityUnit, TransportStatus, TransportTypeFilter, Transporter } from '../../types';
+import { Broker, Transport, TransportStatus, TransportTypeFilter, Transporter } from '../../types';
 import { PaginatedTransportsResult, TransportClientOption, transportsApi } from '../../api';
 import { masterApi } from '../../api/master';
 import { ConfirmationModal } from '../common/ConfirmationModal';
@@ -10,9 +10,10 @@ import { DecimalInput } from '../common/DecimalInput';
 import { DateInput } from '../common/DateInput';
 import { parseDateInputValue } from '../../utils/dateInput';
 import { shouldIgnoreShortcut } from '../common/keyboardShortcuts';
-import { ArrowUpRight, Building2, Calendar, Check, CheckCheck, ChevronDown, Edit2, FileSpreadsheet, FilterX, Printer, RefreshCw, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
+import { ArrowUpRight, Building2, Calendar, Check, CheckCheck, ChevronDown, Edit2, FileImage, FileSpreadsheet, FilterX, Printer, RefreshCw, Search, SlidersHorizontal, Wallet, X } from 'lucide-react';
 import { TransportPaymentBill } from './TransportPaymentBill';
 import { MultiSearchableSelect, SearchableOption } from '../common/SearchableSelect';
+import { downloadPaymentImage, effectivePaymentAmounts, ExportPaymentDraft, PaymentDraft, paymentTotals, quantityToQuintals, unitName } from './transportPaymentImage';
 
 const toNumericIds = (ids: string[]): number[] | undefined => {
   const numericIds = ids
@@ -59,37 +60,11 @@ const shiftDateByMonths = (date: Date, months: number): Date => {
   return shifted;
 };
 
-interface PaymentDraft {
-  status: TransportStatus;
-  receivedWeight: number;
-  unloadDate: string;
-  rent: number;
-  rentType: TransportRentType;
-  advanceByClient: number;
-  advanceByFirm: number;
-  shortageAmount: number;
-  extraAmount: number;
-  finalPaid: number;
-  notes: string;
-}
-
-type ExportPaymentMode = 'advance' | 'paid';
-
-interface ExportPaymentDraft {
-  amount: number;
-  mode: ExportPaymentMode;
-}
-
 interface SubmittedPaymentRow {
   draft: PaymentDraft;
   exportPaymentDraft: ExportPaymentDraft;
   exportLocked: boolean;
 }
-
-const effectivePaymentAmounts = (draft: PaymentDraft, exportPaymentDraft: ExportPaymentDraft) => ({
-  advanceByFirm: draft.advanceByFirm + (exportPaymentDraft.mode === 'advance' ? exportPaymentDraft.amount : 0),
-  finalPaid: exportPaymentDraft.mode === 'paid' ? exportPaymentDraft.amount : draft.finalPaid
-});
 
 const paymentDraftsEqual = (left: PaymentDraft, right: PaymentDraft): boolean =>
   left.status === right.status
@@ -121,20 +96,30 @@ const draftFromTransport = (transport: Transport): PaymentDraft => ({
   notes: transport.notes || ''
 });
 
-const quantityToQuintals = (quantity: number, unit: QuantityUnit | undefined): number => {
-  if (unit === 'mt') return quantity * 10;
-  if (unit === 'kg') return quantity / 100;
-  return quantity;
-};
-
-const unitName = (unit: QuantityUnit | undefined): string => {
-  if (unit === 'mt') return 'MT';
-  if (unit === 'kg') return 'KG';
-  return 'Qtl';
-};
-
 const formatExportDate = (date: Date): string =>
   `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+
+export const createPaymentExcelRow = (
+  transport: Transport, exportAmount: number, fallbackCommodityName: string | undefined, date: Date
+): (string | number)[] => {
+  const commodityName = transport.commodityName?.trim() || fallbackCommodityName?.trim();
+  if (!commodityName) throw new Error(`Missing commodity for transport bill ${transport.billNumber}.`);
+  const referenceNumber = `${Array.from(commodityName)[0]}_B${transport.billNumber}${transport.vehicleNumber}`.toUpperCase();
+  const bank = transport.transporterBank;
+  const row: (string | number)[] = Array(28).fill('');
+  row[0] = String(bank?.transactionType || '').toUpperCase();
+  row[2] = String(bank?.accountNumber || '').toUpperCase();
+  row[3] = exportAmount;
+  row[4] = String(bank?.accountName || '').toUpperCase();
+  row[12] = referenceNumber;
+  row[13] = referenceNumber;
+  row[22] = formatExportDate(date);
+  row[24] = String(bank?.ifscCode || '').toUpperCase();
+  row[25] = String(bank?.bank || '').toUpperCase();
+  row[26] = String(bank?.branch || '').toUpperCase();
+  row[27] = String(bank?.email || '').toLowerCase();
+  return row;
+};
 
 const createSheetName = (name: string, existingNames: Set<string>): string => {
   const baseName = name.replace(/[\\/?*:[\]\x00-\x1f]/g, ' ').trim().replace(/^'+|'+$/g, '').slice(0, 31) || 'Billing Firm';
@@ -521,24 +506,12 @@ export const TransportPaymentsScreen: React.FC = () => {
 
       const existingSheetNames = new Set<string>();
       const sheets = Array.from(rowsByBillingFirm, ([billingFirmName, transports]) => {
-        const rows = transports.map(transport => {
-          const bank = transport.transporterBank;
-          const submittedExportAmount = submittedRows[transport.id].exportPaymentDraft.amount;
-          const referenceNumber = `B${transport.billNumber}${transport.vehicleNumber}`.toUpperCase();
-          const row: (string | number)[] = Array(28).fill('');
-          row[0] = String(bank?.transactionType || '').toUpperCase();
-          row[2] = String(bank?.accountNumber || '').toUpperCase();
-          row[3] = submittedExportAmount;
-          row[4] = String(bank?.accountName || '').toUpperCase();
-          row[12] = referenceNumber;
-          row[13] = referenceNumber;
-          row[22] = formatExportDate(new Date());
-          row[24] = String(bank?.ifscCode || '').toUpperCase();
-          row[25] = String(bank?.bank || '').toUpperCase();
-          row[26] = String(bank?.branch || '').toUpperCase();
-          row[27] = String(bank?.email || '').toLowerCase();
-          return row;
-        });
+        const rows = transports.map(transport => createPaymentExcelRow(
+          transport,
+          submittedRows[transport.id].exportPaymentDraft.amount,
+          commodityMap.get(transport.commodityId)?.name,
+          new Date()
+        ));
         return { name: createSheetName(billingFirmName, existingSheetNames), rows };
       });
 
@@ -553,6 +526,26 @@ export const TransportPaymentsScreen: React.FC = () => {
   const getDraft = (transport: Transport): PaymentDraft => drafts[transport.id] || draftFromTransport(transport);
   const getExportPaymentDraft = (transport: Transport): ExportPaymentDraft =>
     exportPaymentDrafts[transport.id] || { amount: 0, mode: 'advance' };
+  const exportPaymentsToImage = async () => {
+    if (exportableTransports.length === 0) return;
+    try {
+      const inputs = exportableTransports.map(transport => ({
+        transport,
+        draft: getDraft(transport),
+        exportPaymentDraft: submittedRows[transport.id].exportPaymentDraft,
+        billingFirm: transport.billingFirmName || clientMap.get(transport.billingFirmId) || 'Billing Firm',
+        carrier: transport.transporterName || transporterMap.get(transport.transporterId) || 'Direct Transport',
+        commodity: transport.commodityName || commodityMap.get(transport.commodityId)?.name || '-',
+        from: transport.fromClientName || clientMap.get(transport.fromClientId) || '-',
+        to: transport.toClientName || clientMap.get(transport.toClientId) || '-'
+      }));
+      const today = new Date();
+      const dateStamp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+      await downloadPaymentImage(inputs, `Transport_Payments_${dateStamp}.png`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Failed to export transport payment image', 'error');
+    }
+  };
   const updateDraft = (transport: Transport, patch: Partial<PaymentDraft>) => {
     if (isMobileView) return;
     setDrafts(previous => ({
@@ -804,6 +797,15 @@ export const TransportPaymentsScreen: React.FC = () => {
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             Export to Excel
+          </button>
+          <button
+            type="button"
+            disabled={exportableTransports.length === 0}
+            onClick={() => void exportPaymentsToImage()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+          >
+            <FileImage className="h-3.5 w-3.5" />
+            Export Image
           </button>
           <button
             type="button"
@@ -1092,10 +1094,7 @@ export const TransportPaymentsScreen: React.FC = () => {
               const commodityName = transport.commodityName || commodityMap.get(transport.commodityId)?.name || '-';
               const received = Number(draft.receivedWeight) || 0;
               const differenceQtl = quantityToQuintals(received - gross, transport.grossWeightUnit);
-              const billableQuantity = received > 0 ? Math.min(gross, received) : gross;
-              const totalRent = Math.trunc(draft.rentType === 'per_unit' ? Math.floor(billableQuantity) * draft.rent : draft.rent);
-              const paymentAmounts = effectivePaymentAmounts(draft, exportPaymentDraft);
-              const left = totalRent - draft.advanceByClient - paymentAmounts.advanceByFirm - draft.shortageAmount - paymentAmounts.finalPaid + draft.extraAmount;
+              const { totalRent, left, ...paymentAmounts } = paymentTotals(gross, draft, exportPaymentDraft);
               const party = transport.billingFirmName || clientMap.get(transport.billingFirmId) || '-';
               const carrier = transport.transporterName || transporterMap.get(transport.transporterId) || 'Direct Transport';
               const formattedLoadingDate = formatDate(transport.loadingDate);

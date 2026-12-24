@@ -1049,11 +1049,14 @@ export const TransportFormScreen: React.FC = () => {
               <select
                 id="transport-type"
                 value={formData.transportType}
-                onChange={event => setFormData({
-                  ...formData,
-                  transportType: event.target.value as TransportType,
-                  status: 'PENDING'
-                })}
+                onChange={event => {
+                  const transportType = event.target.value as TransportType;
+                  setFormData({
+                    ...formData,
+                    transportType,
+                    status: transportType === 'Spot' ? 'PAID' : 'PENDING'
+                  });
+                }}
                 className="w-full text-xs border border-slate-300 rounded-lg px-3 py-2 bg-white text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none"
               >
                 <option value="Normal">Normal</option>
