@@ -791,21 +791,25 @@ export const TransportPaymentsScreen: React.FC = () => {
           </button>
           <button
             type="button"
+            aria-label="Export to Excel"
             disabled={exportableTransports.length === 0}
             onClick={exportPaymentsToExcel}
             className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
-            Export to Excel
+            <span className="sm:hidden">Excel</span>
+            <span className="hidden sm:inline">Export to Excel</span>
           </button>
           <button
             type="button"
+            aria-label="Export Image"
             disabled={exportableTransports.length === 0}
             onClick={() => void exportPaymentsToImage()}
             className="inline-flex items-center gap-1.5 rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
           >
             <FileImage className="h-3.5 w-3.5" />
-            Export Image
+            <span className="sm:hidden">Image</span>
+            <span className="hidden sm:inline">Export Image</span>
           </button>
           <button
             type="button"
