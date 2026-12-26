@@ -58,6 +58,7 @@ const additionTypes = [
 const commissionType = '(+) Commission Amt';
 const mandiTaxType = '(+) Mandi Tax Amt';
 const hammaliType = '(+) Hammali';
+const bardanType = '(+) Bardan';
 const freightType = '(+) Freight Cost';
 const dalaliType = '(+) Dalali';
 
@@ -83,10 +84,11 @@ const calculateBillTotals = (items: ExpenseItem[], additions: ExpenseAddition[],
   );
   const getAdditionTotal = (addition: ExpenseAddition, subtotal: number): number => {
     const rate = numericValue(addition.rate);
-    if (!addition.custom && [commissionType, mandiTaxType, hammaliType, freightType, dalaliType].includes(addition.type)) {
+    if (!addition.custom && [commissionType, mandiTaxType, hammaliType, bardanType, freightType, dalaliType].includes(addition.type)) {
       if (addition.totalEdited || !addition.rate) return numericValue(addition.total);
       if (addition.type === commissionType) return roundedInteger(subtotal * rate / 100);
       if (addition.type === mandiTaxType) return totalAmount * rate / 100;
+      if (addition.type === bardanType) return roundedInteger(totalBags * rate);
       if (addition.type === hammaliType || addition.type === freightType) return roundedInteger(rate * grossWeight);
       return roundedInteger(rate * totalNetWeight);
     }
@@ -777,8 +779,8 @@ export const ExpenseBillScreen: React.FC = () => {
           <div className="divide-y divide-slate-100">
             {bill.additions.filter(item => item.custom || item.type !== commissionType).map(item => {
               const isMandiTax = !item.custom && item.type === mandiTaxType;
-              const isQuantityRate = !item.custom && [hammaliType, freightType, dalaliType].includes(item.type);
-              const isRateCalculated = !item.custom && [mandiTaxType, hammaliType, freightType, dalaliType].includes(item.type);
+              const isQuantityRate = !item.custom && [hammaliType, bardanType, freightType, dalaliType].includes(item.type);
+              const isRateCalculated = !item.custom && [mandiTaxType, hammaliType, bardanType, freightType, dalaliType].includes(item.type);
               const calculatedTotal = getAdditionTotal(item, subtotal);
               const totalValue = isRateCalculated
                 ? (item.totalEdited ? item.total : item.rate ? String(calculatedTotal) : item.total)

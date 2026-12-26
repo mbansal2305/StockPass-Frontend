@@ -1353,36 +1353,44 @@ export const TransportPaymentsScreen: React.FC = () => {
                     </div>
                   </td>
                   <td className="px-1 py-2">
-                    <input
-                      type="checkbox"
-                      aria-label={`Gate pass for bill ${transport.billNumber}`}
-                      checked={transport.gatepass === true}
-                      aria-disabled={isMobileView || (isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)}
-                      title={isOwnerOnlyStatusTab && !canManageGatepass
-                        ? 'Only owners can edit gate passes in delivery, finance, or paid tabs'
-                        : transport.gatepass === true && !canManageGatepass
-                          ? 'Only owners can mark the gate pass as unpaid'
-                          : undefined}
-                      disabled={isMobileView
-                        || savingGatepassId === transport.id
-                        || (isOwnerOnlyStatusTab && !canManageGatepass)
-                        || (transport.gatepass === true && !canManageGatepass)}
-                      onChange={() => {
-                        if (isOwnerOnlyStatusTab && !canManageGatepass) {
-                          showToast('Only owners can edit gate passes in delivery, finance, or paid tabs.', 'error');
-                          return;
-                        }
-                        if (transport.gatepass === true && !canManageGatepass) {
-                          showToast('Only owners can mark the gate pass as unpaid.', 'error');
-                          return;
-                        }
-                        setPendingGatepassToggle({
-                          transport,
-                          nextValue: transport.gatepass !== true
-                        });
-                      }}
-                      className="h-4 w-4 rounded border-slate-300 accent-blue-600 text-blue-600 disabled:cursor-not-allowed disabled:opacity-100"
-                    />
+                    {transport.anugya === true
+                      ? (
+                        <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
+                          T Paid
+                        </span>
+                      )
+                      : (
+                        <input
+                          type="checkbox"
+                          aria-label={`Gate pass for bill ${transport.billNumber}`}
+                          checked={transport.gatepass === true}
+                          aria-disabled={isMobileView || (isOwnerOnlyStatusTab && !canManageGatepass) || (transport.gatepass === true && !canManageGatepass)}
+                          title={isOwnerOnlyStatusTab && !canManageGatepass
+                            ? 'Only owners can edit gate passes in delivery, finance, or paid tabs'
+                            : transport.gatepass === true && !canManageGatepass
+                              ? 'Only owners can mark the gate pass as unpaid'
+                              : undefined}
+                          disabled={isMobileView
+                            || savingGatepassId === transport.id
+                            || (isOwnerOnlyStatusTab && !canManageGatepass)
+                            || (transport.gatepass === true && !canManageGatepass)}
+                          onChange={() => {
+                            if (isOwnerOnlyStatusTab && !canManageGatepass) {
+                              showToast('Only owners can edit gate passes in delivery, finance, or paid tabs.', 'error');
+                              return;
+                            }
+                            if (transport.gatepass === true && !canManageGatepass) {
+                              showToast('Only owners can mark the gate pass as unpaid.', 'error');
+                              return;
+                            }
+                            setPendingGatepassToggle({
+                              transport,
+                              nextValue: transport.gatepass !== true
+                            });
+                          }}
+                          className="h-4 w-4 rounded border-slate-300 accent-blue-600 text-blue-600 disabled:cursor-not-allowed disabled:opacity-100"
+                        />
+                      )}
                   </td>
                   <td className="px-2 py-2">
                     <div className="flex items-center gap-1">

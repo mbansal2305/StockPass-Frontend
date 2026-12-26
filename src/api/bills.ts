@@ -22,6 +22,7 @@ export interface BillHisaabSearchResult {
   vehicle_no: string | null;
   gross_wt: number | string;
   gross_wt_unit: string;
+  rcvd_wt: number | string | null;
   bill_no: string;
   bill_date: string | null;
   billing_firm: string;
@@ -59,6 +60,7 @@ export const billsApi = {
       vehicle_no: result.vehicle_no == null ? null : String(result.vehicle_no),
       gross_wt: result.gross_wt ?? 0,
       gross_wt_unit: String(result.gross_wt_unit ?? ''),
+      rcvd_wt: orderValue(result.rcvd_wt),
       bill_no: String(result.bill_no ?? ''),
       bill_date: result.bill_date == null ? null : String(result.bill_date),
       billing_firm: String(result.billing_firm ?? ''),

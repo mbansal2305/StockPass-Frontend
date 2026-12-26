@@ -29,6 +29,8 @@ interface BillHisaabForm {
   billType: string;
   weight: string;
   weightUnit: string;
+  receivedWeight: string;
+  includeReceivedWeightInPrint: boolean;
   rate: string;
   orders: BillHisaabOrder[];
   deductions: Deduction[];
@@ -84,6 +86,9 @@ const makeInitialDeductions = (): Deduction[] =>
     amount: '',
     ...(field.hasRate ? { rate: '' } : {})
   }));
+
+const getDalaliAmount = (weight: string, rate: string): string =>
+  rate.trim() ? formatDecimalInput(numberValue(weight) * numberValue(rate), 2) : '';
 
 const decimalInputClass = 'w-full rounded border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100';
 
@@ -345,6 +350,20 @@ const BillHisaabPreview: React.FC<{
               <td className="border border-slate-900 px-2 py-2 text-right">{form.rate}</td>
               <td className="border border-slate-900 px-2 py-2 text-right font-semibold">{displayNumber(totals.amount)}</td>
             </tr>
+            {form.includeReceivedWeightInPrint && (
+              <>
+                <tr>
+                  <th className="w-2/5 border border-slate-900 px-2 py-2 text-left">Received Weight ({form.weightUnit})</th>
+                  <th className="border border-slate-900 px-2 py-2" />
+                  <th className="border border-slate-900 px-2 py-2" />
+                </tr>
+                <tr>
+                  <td className="border border-slate-900 px-2 py-2 text-right">{form.receivedWeight || '-'}</td>
+                  <td className="border border-slate-900 px-2 py-2" />
+                  <td className="border border-slate-900 px-2 py-2" />
+                </tr>
+              </>
+            )}
             <tr>
               <th className="bill-hisaab-merge-start border border-slate-900 bg-slate-100 px-2 py-2 text-left">Deductions</th>
               <th className="bill-hisaab-merge-middle border border-slate-900 bg-slate-100 px-2 py-2" />
@@ -467,6 +486,8 @@ export const BillHisaabScreen: React.FC = () => {
         billType: '',
         weight: formatDecimalInput(result.gross_wt, 2),
         weightUnit: result.gross_wt_unit || '',
+        receivedWeight: result.rcvd_wt == null ? '' : formatDecimalInput(result.rcvd_wt, 2),
+        includeReceivedWeightInPrint: false,
         rate: '',
         orders: result.orders,
         deductions: makeInitialDeductions(),
@@ -491,10 +512,25 @@ export const BillHisaabScreen: React.FC = () => {
   const updateForm = <K extends keyof BillHisaabForm>(key: K, value: BillHisaabForm[K]) => {
     setForm(current => current ? { ...current, [key]: value } : current);
   };
+  const updateWeight = (weight: string) => {
+    setForm(current => current ? {
+      ...current,
+      weight,
+      deductions: current.deductions.map(item => item.id === 'dalali' && item.rate !== undefined
+        ? { ...item, amount: getDalaliAmount(weight, item.rate) }
+        : item)
+    } : current);
+  };
   const updateDeduction = (id: string, key: 'label' | 'rate' | 'amount', value: string) => {
     setForm(current => current ? {
       ...current,
-      deductions: current.deductions.map(item => item.id === id ? { ...item, [key]: value } : item)
+      deductions: current.deductions.map(item => item.id === id
+        ? {
+          ...item,
+          [key]: value,
+          ...(id === 'dalali' && key === 'rate' ? { amount: getDalaliAmount(current.weight, value) } : {})
+        }
+        : item)
     } : current);
   };
   const addDeduction = () => {
@@ -519,6 +555,9 @@ export const BillHisaabScreen: React.FC = () => {
       : current);
   };
   const totals = form ? getBillTotals(form) : null;
+  const receivedWeightDifference = form?.receivedWeight.trim()
+    ? numberValue(form.receivedWeight) - numberValue(form.weight)
+    : null;
 
   return (
     <div className="space-y-5">
@@ -668,11 +707,34 @@ export const BillHisaabScreen: React.FC = () => {
                 <th className="border border-slate-300 px-3 py-2 text-right">Amount</th>
               </tr></thead>
               <tbody><tr>
-                <td className="border border-slate-300 p-1.5"><DecimalField label="Weight" value={form.weight} onChange={value => updateForm('weight', value)} maxFractionDigits={2} /></td>
+                <td className="border border-slate-300 p-1.5"><DecimalField label="Weight" value={form.weight} onChange={updateWeight} maxFractionDigits={2} /></td>
                 <td className="border border-slate-300 p-1.5"><DecimalField label="Rate" value={form.rate} onChange={value => updateForm('rate', value)} className="text-right" selectOnFocus /></td>
                 <td className="border border-slate-300 px-3 py-2 text-right font-semibold">{displayNumber(totals.amount)}</td>
               </tr></tbody>
             </table>
+          </div>
+          <div className="mt-3">
+            <div className="flex flex-wrap items-end gap-3">
+              <ReadOnlyValue
+                label={`Received Weight (${form.weightUnit || 'unit'})`}
+                value={form.receivedWeight}
+              />
+              <label htmlFor="hisaab-include-received-weight" className="mb-2 inline-flex items-center gap-2 text-sm font-medium text-slate-700">
+                <input
+                  id="hisaab-include-received-weight"
+                  type="checkbox"
+                  checked={form.includeReceivedWeightInPrint}
+                  onChange={event => updateForm('includeReceivedWeightInPrint', event.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                Include in print
+              </label>
+            </div>
+            <div className={`mt-1 text-sm font-medium ${receivedWeightDifference !== null && receivedWeightDifference < 0 ? 'text-red-600' : 'text-slate-700'}`}>
+              Diff: {receivedWeightDifference === null
+                ? '-'
+                : `${displayNumber(receivedWeightDifference)} ${form.weightUnit || 'unit'}`}
+            </div>
           </div>
 
           <div className="mt-6">
